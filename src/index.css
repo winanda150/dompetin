@@ -1,0 +1,194 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --color-primary: 0 95 73;
+    --color-on-primary: 255 255 255;
+    --color-primary-container: 13 122 95;
+    --color-on-primary-container: 168 255 223;
+    --color-secondary: 144 77 0;
+    --color-on-secondary: 255 255 255;
+    --color-secondary-container: 254 147 44;
+    --color-on-secondary-container: 87 45 0;
+    --color-tertiary: 135 61 51;
+    --color-on-tertiary: 255 255 255;
+    --color-tertiary-container: 165 84 73;
+    --color-on-tertiary-container: 255 233 229;
+    --color-error: 186 26 26;
+    --color-on-error: 255 255 255;
+    --color-error-container: 255 218 214;
+    --color-on-error-container: 147 0 10;
+    --color-surface: 246 250 246;
+    --color-surface-dim: 215 219 215;
+    --color-surface-bright: 246 250 246;
+    --color-surface-container-lowest: 255 255 255;
+    --color-surface-container-low: 240 245 240;
+    --color-surface-container: 235 239 235;
+    --color-surface-container-high: 229 233 229;
+    --color-surface-container-highest: 223 228 223;
+    --color-on-surface: 24 29 26;
+    --color-surface-variant: 217 229 222;
+    --color-on-surface-variant: 62 73 68;
+    --color-outline: 110 122 116;
+    --color-outline-variant: 189 201 194;
+  }
+
+  html {
+    font-family: 'Instrument Sans', system-ui, -apple-system, sans-serif;
+    background-color: rgb(var(--color-surface));
+    color: rgb(var(--color-on-surface));
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-bottom: 1rem;
+    }
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p,
+  li {
+    text-wrap: pretty;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    background-color: rgb(var(--color-surface));
+    color: rgb(var(--color-on-surface));
+    overflow-x: clip;
+  }
+
+  button:not(:disabled),
+  a[href],
+  select:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--color-primary));
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .material-symbols-outlined {
+    font-family: 'Material Symbols Outlined';
+    font-weight: normal;
+    font-style: normal;
+    font-size: 22px;
+    line-height: 1;
+    letter-spacing: normal;
+    text-transform: none;
+    display: inline-block;
+    white-space: nowrap;
+    word-wrap: normal;
+    direction: ltr;
+    -webkit-font-smoothing: antialiased;
+    font-variation-settings: 'FILL' 0, 'wght' 450, 'GRAD' 0, 'opsz' 22;
+    user-select: none;
+  }
+
+  .material-symbols-filled {
+    font-variation-settings: 'FILL' 1, 'wght' 500, 'GRAD' 0, 'opsz' 22;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+@supports not (scrollbar-width: none) {
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Native modal dialog best practices (Modern Web Guidance) */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background-color: rgba(16, 20, 18, 0.48);
+  backdrop-filter: blur(3px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html,
+  body,
+  #root,
+  .app-shell-root,
+  .app-shell-main-scroll {
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+    background: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  aside,
+  nav,
+  header button,
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+    max-width: 100% !important;
+  }
+
+  thead {
+    display: table-header-group;
+  }
+
+  tfoot {
+    display: table-footer-group;
+  }
+}
