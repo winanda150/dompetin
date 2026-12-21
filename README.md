@@ -221,9 +221,8 @@ dompetin/
 │   ├── 🛠️ utils/                          # formatCurrency, dateGrouping, exportRecap, & unit tests
 │   └── 🧪 __tests__/                      # Integration tests alur 7 halaman SPA
 │
-├── 🔒 .env.local                          # (Lokal - diabaikan .gitignore) Kredensial Web App Firebase
+├── 🔒 .env* / .vscode/                    # (Lokal - diabaikan .gitignore) Variabel lingkungan & pengaturan editor
 ├── 🔥 firebase.json / firestore.rules     # (Lokal - diabaikan .gitignore) Konfigurasi & aturan Firestore
-├── 📋 .env.example                        # Template kosong variabel lingkungan Firebase
 ├── 📦 package.json                        # Manifest dependensi & metadata ("private": true)
 ├── 🎨 tailwind.config.js                  # Konfigurasi token tema Crisp Emerald
 ├── 🛡️ vercel.json                         # Konfigurasi SPA rewrite & HTTP security headers
@@ -240,7 +239,7 @@ Repositori ini dirancang agar aman ditampilkan sebagai kode sumber publik sekali
 - **Isolasi Data Per Pengguna (`users/{uid}`):** Seluruh koleksi (`wallets`, `transactions`, `budgets`, `goals`) tersimpan terisolasi di bawah UID masing-masing akun dengan validasi kepemilikan, tipe integer Rupiah, batas panjang string, serta imutabilitas `uid` dan `createdAt`.
 - **Konsistensi Transaksi Atomik:** Setiap pencatatan, pembaruan, penghapusan transaksi, transfer internal antardompet, dan setoran tabungan dieksekusi melalui **`runTransaction`** agar saldo dompet dan mutasi tetap sinkron.
 - **Indeks Komposit Firestore:** Subkoleksi `transactions` memanfaatkan indeks komposit `(monthKey ASC, occurredAt DESC)` dan `(walletId ASC, occurredAt DESC)` untuk kueri riwayat dan rekap bulanan yang cepat.
-- **Perlindungan `.gitignore`:** Seluruh berkas sensitif dan konfigurasi proyek Firebase pribadi (`.env`, `.env.*` kecuali `.env.example`, `.firebase/`, `.firebaserc`, `firebase.json`, `firestore.rules`, `firestore.indexes.json`, serta berkas sertifikat/kunci) diblokir sepenuhnya dari riwayat Git publik.
+- **Perlindungan `.gitignore`:** Seluruh berkas sensitif, konfigurasi editor, dan konfigurasi proyek Firebase pribadi (`.env`, `.env.*`, `.vscode/`, `.firebase/`, `.firebaserc`, `firebase.json`, `firestore.rules`, `firestore.indexes.json`, serta berkas sertifikat/kunci) diblokir sepenuhnya dari riwayat Git publik.
 - **HTTP Security Headers:** Konfigurasi `vercel.json` menerapkan _SPA rewrite_ ke `/index.html` bersama header `X-Content-Type-Options`, `Referrer-Policy`, dan `X-Frame-Options`.
 
 ---

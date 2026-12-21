@@ -15,7 +15,6 @@ coverage/
 # Environment & Secrets (JANGAN pernah push kredensial)
 .env
 .env.*
-!.env.example
 *.pem
 *.key
 *serviceAccountKey*.json

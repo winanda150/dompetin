@@ -142,8 +142,7 @@ dompetin/
 │   │   └── TargetTabungan/index.tsx # Ringkasan tabungan, kartu target, Setor, & Buat Target Baru
 │   └── __tests__/
 │       └── appFlows.integration.test.tsx # 3 integration test alur 7 halaman SPA
-├── .env.example                    # Template variabel lingkungan VITE_FIREBASE_*
-├── .gitignore                      # Memblokir .env*, file konfigurasi/rules Firebase privat, & artefak lokal
+├── .gitignore                      # Memblokir .env*, .vscode/, file konfigurasi/rules Firebase privat, & artefak lokal
 ├── tailwind.config.js              # Definisi token tema Crisp Emerald
 ├── vercel.json                     # SPA rewrite ke /index.html & security headers
 └── vite.config.ts                  # Konfigurasi build Vite & manualChunks
@@ -163,6 +162,6 @@ dompetin/
 3. **Validasi Client-Side:** Mencegah permintaan jaringan untuk nominal `≤ 0`, pindah saldo ke dompet yang sama, saldo sumber tidak mencukupi, atau form daftar sebelum menyetujui *Terms of Service & Privacy Policy*.
 
 ### Deployment & Privasi Repositori (GitHub + Vercel)
-1. **Keamanan Repositori Publik:** `.gitignore` memblokir `.env`, `.env.*` (kecuali `.env.example`), serta file konfigurasi Firebase privat (`.firebase/`, `.firebaserc`, `firebase.json`, `firestore.rules`, `firestore.indexes.json`) agar kredensial dan aturan proyek pribadi tidak ikut terpublikasi ke GitHub.
+1. **Keamanan Repositori Publik:** `.gitignore` memblokir `.env`, `.env.*`, `.vscode/`, serta file konfigurasi Firebase privat (`.firebase/`, `.firebaserc`, `firebase.json`, `firestore.rules`, `firestore.indexes.json`) agar kredensial, konfigurasi lokal, dan aturan proyek pribadi tidak ikut terpublikasi ke GitHub.
 2. **Publikasi via Vercel:** Konfigurasi `vercel.json` menyediakan *rewrite* semua rute ke `/index.html` serta header keamanan (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`). Variabel `VITE_FIREBASE_*` diisi langsung di *Environment Variables* Vercel.
 3. **Authorized Domains:** Daftarkan domain produksi di **Firebase Console → Authentication → Settings → Authorized domains** agar *Google Sign-In* dan email *Reset Kata Sandi* berjalan normal.
