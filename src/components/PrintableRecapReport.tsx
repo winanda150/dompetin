@@ -422,7 +422,7 @@ export function PrintableRecapReport({
       {/* Footer PDF */}
       <footer className="flex items-center justify-between border-t border-[#BDC9C2]/50 bg-[#F6FAF6]/50 px-10 py-4 text-[11px] text-[#6E7A74]">
         <span className="font-semibold text-[#005F49]">
-          Dompetin - Pengelolaan Keuangan
+          Dompetin - Pengelolaan Keuangan Pribadi
         </span>
         <span>Halaman 1 dari 1</span>
       </footer>

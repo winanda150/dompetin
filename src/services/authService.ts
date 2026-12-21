@@ -1,42 +1,52 @@
 import {
   GoogleAuthProvider,
   browserLocalPersistence,
+  browserPopupRedirectResolver,
   browserSessionPersistence,
   createUserWithEmailAndPassword,
+  onAuthStateChanged,
   sendPasswordResetEmail,
   setPersistence,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
   updateProfile,
+  type Unsubscribe,
   type User,
 } from 'firebase/auth';
-import {
-  Timestamp,
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  query,
-  runTransaction,
-} from 'firebase/firestore';
-import { auth, db, isFirebaseConfigured } from '../config/firebase';
-import {
-  createEmptyBudget,
-  type AuthProviderType,
-  type UserProfile,
-} from '../types/finance';
-import { toLocalMonthKey } from '../utils/dateGrouping';
-import { normalizeUserProfile } from './schemaValidators';
+import { auth, isFirebaseConfigured } from '../config/firebaseAuth';
+import type { UserProfile } from '../types/finance';
 
-function requireFirebaseAuth() {
-  if (!isFirebaseConfigured || !auth || !db) {
+function requireFirebaseAuthOnly() {
+  if (!isFirebaseConfigured || !auth) {
     throw new Error(
-      'Konfigurasi Firebase belum diisi di variabel lingkungan VITE_FIREBASE_*. Salin .env.example ke .env.local lalu jalankan ulang aplikasi.'
+      'Konfigurasi Firebase belum diisi di variabel lingkungan VITE_FIREBASE_*.'
     );
   }
-  return { auth, db };
+  return auth;
+}
+
+export async function ensureUserInitialized(
+  firebaseUser: User,
+  options?: {
+    preferredDisplayName?: string;
+    createDefaultWallet?: boolean;
+  }
+): Promise<UserProfile> {
+  const { ensureUserInitialized: initProfile } = await import(
+    './userProfileInit'
+  );
+  return initProfile(firebaseUser, options);
+}
+
+export function subscribeFirebaseAuthState(
+  onUserChange: (user: User | null) => void
+): Unsubscribe {
+  if (!isFirebaseConfigured || !auth) {
+    onUserChange(null);
+    return () => {};
+  }
+  return onAuthStateChanged(auth, onUserChange);
 }
 
 export function mapFirebaseAuthError(err: unknown): string {
@@ -72,107 +82,12 @@ export function mapFirebaseAuthError(err: unknown): string {
   return 'Terjadi kendala saat memproses autentikasi. Silakan coba lagi.';
 }
 
-export async function ensureUserInitialized(
-  firebaseUser: User,
-  options?: {
-    preferredDisplayName?: string;
-    createDefaultWallet?: boolean;
-  }
-): Promise<UserProfile> {
-  const { db: firestore } = requireFirebaseAuth();
-  const userRef = doc(firestore, 'users', firebaseUser.uid);
-  const existingSnap = await getDoc(userRef);
-
-  if (existingSnap.exists()) {
-    return normalizeUserProfile(firebaseUser.uid, existingSnap.data());
-  }
-
-  const providerId = firebaseUser.providerData[0]?.providerId;
-  const authProvider: AuthProviderType =
-    providerId === 'google.com' ? 'google.com' : 'password';
-
-  const displayName =
-    options?.preferredDisplayName?.trim() ||
-    firebaseUser.displayName?.trim() ||
-    firebaseUser.email?.split('@')[0] ||
-    'Pengguna Dompetin';
-
-  const now = Timestamp.now();
-  const currentMonth = toLocalMonthKey(new Date());
-  const emptyBudget = createEmptyBudget(currentMonth);
-
-  const walletsQuery = query(
-    collection(firestore, 'users', firebaseUser.uid, 'wallets'),
-    limit(1)
-  );
-  const existingWallets = await getDocs(walletsQuery);
-  const shouldSeedWallet =
-    (options?.createDefaultWallet ?? true) && existingWallets.empty;
-
-  await runTransaction(firestore, async (tx) => {
-    const profileCheck = await tx.get(userRef);
-    if (!profileCheck.exists()) {
-      tx.set(userRef, {
-        uid: firebaseUser.uid,
-        displayName,
-        email: firebaseUser.email || '',
-        currency: 'IDR',
-        authProvider,
-        createdAt: now,
-      });
-    }
-
-    const budgetRef = doc(
-      firestore,
-      'users',
-      firebaseUser.uid,
-      'budgets',
-      currentMonth
-    );
-    const budgetCheck = await tx.get(budgetRef);
-    if (!budgetCheck.exists()) {
-      tx.set(budgetRef, {
-        monthKey: currentMonth,
-        totalLimit: emptyBudget.totalLimit,
-        totalSpent: 0,
-        totalIncome: 0,
-        categories: emptyBudget.categories,
-        updatedAt: now,
-      });
-    }
-
-    if (shouldSeedWallet) {
-      const defaultWalletRef = doc(
-        collection(firestore, 'users', firebaseUser.uid, 'wallets')
-      );
-      tx.set(defaultWalletRef, {
-        name: 'Uang Tunai',
-        type: 'cash',
-        accountMask: 'Dompet Fisik',
-        balance: 0,
-        isActive: true,
-        createdAt: now,
-        updatedAt: now,
-      });
-    }
-  });
-
-  return {
-    uid: firebaseUser.uid,
-    displayName,
-    email: firebaseUser.email || '',
-    currency: 'IDR',
-    authProvider,
-    createdAt: now.toDate(),
-  };
-}
-
 export async function loginWithEmail(
   email: string,
   password: string,
   rememberSession = true
 ): Promise<UserProfile> {
-  const { auth: firebaseAuth } = requireFirebaseAuth();
+  const firebaseAuth = requireFirebaseAuthOnly();
   try {
     await setPersistence(
       firebaseAuth,
@@ -197,7 +112,7 @@ export async function registerWithEmail(params: {
   password: string;
   createDefaultWallet?: boolean;
 }): Promise<UserProfile> {
-  const { auth: firebaseAuth } = requireFirebaseAuth();
+  const firebaseAuth = requireFirebaseAuthOnly();
   const cleanName = params.displayName.trim();
   if (!cleanName) {
     throw new Error('Nama lengkap wajib diisi untuk membuat akun.');
@@ -220,11 +135,15 @@ export async function registerWithEmail(params: {
 }
 
 export async function loginWithGoogle(): Promise<UserProfile | null> {
-  const { auth: firebaseAuth } = requireFirebaseAuth();
+  const firebaseAuth = requireFirebaseAuthOnly();
   try {
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
-    const result = await signInWithPopup(firebaseAuth, provider);
+    const result = await signInWithPopup(
+      firebaseAuth,
+      provider,
+      browserPopupRedirectResolver
+    );
     return await ensureUserInitialized(result.user, {
       createDefaultWallet: true,
     });
@@ -243,7 +162,7 @@ export async function loginWithGoogle(): Promise<UserProfile | null> {
 }
 
 export async function sendPasswordReset(email: string): Promise<void> {
-  const { auth: firebaseAuth } = requireFirebaseAuth();
+  const firebaseAuth = requireFirebaseAuthOnly();
   const trimmed = email.trim();
   if (!trimmed) {
     throw new Error('Masukkan alamat email terdaftar terlebih dulu.');

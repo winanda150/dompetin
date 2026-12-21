@@ -73,7 +73,7 @@
 ### C. Export Layer (PDF & Excel `.xlsx`)
 - **Ekspor PDF (`src/components/PrintableRecapReport.tsx` + `src/index.css`):**
   - Dirender tersembunyi di layar (`hidden print:flex`) dan dicetak via `window.print()` dengan `document.title` diset ke `Dompetin Rekap <Bulan Tahun>`.
-  - `@media print` mengatur `@page { size: A4 portrait; margin: 0; }` untuk menghilangkan header/footer bawaan browser (`localhost`, `1/1`), dengan kontainer `min-h-[296mm]` agar *footer* (`Dompetin - Pengelolaan Keuangan` | `Halaman 1 dari 1`) menempel di tepi bawah 1 halaman penuh A4.
+  - `@media print` mengatur `@page { size: A4 portrait; margin: 0; }` untuk menghilangkan header/footer bawaan browser (`localhost`, `1/1`), dengan kontainer `min-h-[296mm]` agar *footer* (`Dompetin - Pengelolaan Keuangan Pribadi` | `Halaman 1 dari 1`) menempel di tepi bawah 1 halaman penuh A4.
   - Menyertakan zona waktu Indonesia dinamis (`WIB`/`WITA`/`WIT`), 3 kartu ringkasan arus kas, ringkasan arus per dompet, dan tabel 6 kolom bergaris pemisah vertikal.
 - **Ekspor Excel (`src/utils/exportRecap.ts`):**
   - Memuat `write-excel-file/browser` secara dinamis (*code-split*) dan merender `/favicon.svg` ke PNG `128×128` via `<canvas>` untuk disematkan pada kop sheet utama.

@@ -1,0 +1,26 @@
+{
+  "name": "Dompetin - Pengelolaan Keuangan Pribadi",
+  "short_name": "Dompetin",
+  "description": "Aplikasi web pengelolaan keuangan pribadi real-time untuk mencatat transaksi harian, mengelola saldo dompet, mengatur anggaran bulanan, dan memantau target tabungan.",
+  "lang": "id-ID",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F6FAF6",
+  "theme_color": "#005F49",
+  "categories": ["finance", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

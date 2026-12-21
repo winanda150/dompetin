@@ -7,17 +7,85 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { onAuthStateChanged } from 'firebase/auth';
-import { auth, isFirebaseConfigured } from '../config/firebase';
-import {
-  ensureUserInitialized,
-  loginWithEmail,
-  loginWithGoogle,
-  logoutFirebaseUser,
-  registerWithEmail,
-  sendPasswordReset,
-} from '../services/authService';
 import type { UserProfile } from '../types/finance';
+
+const AUTH_SESSION_HINT_KEY = 'dompetin_auth_hint';
+
+const isFirebaseConfigured = Boolean(
+  import.meta.env.VITE_FIREBASE_API_KEY?.trim() &&
+    import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim()
+);
+
+function getSafeStorage(kind: 'localStorage' | 'sessionStorage'): Storage | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const store = window[kind];
+    if (store && typeof store.getItem === 'function') {
+      return store;
+    }
+  } catch {
+    // Ignore restricted storage environments
+  }
+  return null;
+}
+
+function readSavedAuthHint(): boolean {
+  const local = getSafeStorage('localStorage');
+  const session = getSafeStorage('sessionStorage');
+  try {
+    if (local?.getItem(AUTH_SESSION_HINT_KEY) === '1') return true;
+    if (session?.getItem(AUTH_SESSION_HINT_KEY) === '1') return true;
+
+    for (const store of [local, session]) {
+      if (!store || typeof store.length !== 'number') continue;
+      for (let i = 0; i < store.length; i += 1) {
+        const key = store.key(i);
+        if (key && key.startsWith('firebase:authUser:')) {
+          return true;
+        }
+      }
+    }
+  } catch {
+    // Ignore storage iteration errors
+  }
+  return false;
+}
+
+function writeSavedAuthHint(rememberSession = true): void {
+  const local = getSafeStorage('localStorage');
+  const session = getSafeStorage('sessionStorage');
+  try {
+    session?.setItem(AUTH_SESSION_HINT_KEY, '1');
+    if (rememberSession) {
+      local?.setItem(AUTH_SESSION_HINT_KEY, '1');
+    } else {
+      local?.removeItem(AUTH_SESSION_HINT_KEY);
+    }
+  } catch {
+    // Ignore storage quota / privacy errors
+  }
+}
+
+function clearSavedAuthHint(): void {
+  const local = getSafeStorage('localStorage');
+  const session = getSafeStorage('sessionStorage');
+  try {
+    local?.removeItem(AUTH_SESSION_HINT_KEY);
+    session?.removeItem(AUTH_SESSION_HINT_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+let authServicePromise: Promise<typeof import('../services/authService')> | null =
+  null;
+
+function loadAuthService() {
+  if (!authServicePromise) {
+    authServicePromise = import('../services/authService');
+  }
+  return authServicePromise;
+}
 
 interface AuthContextValue {
   user: UserProfile | null;
@@ -43,54 +111,94 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
-  const [loading, setLoading] = useState<boolean>(isFirebaseConfigured);
+  const [loading, setLoading] = useState<boolean>(() =>
+    isFirebaseConfigured ? readSavedAuthHint() : false
+  );
 
   useEffect(() => {
-    if (!isFirebaseConfigured || !auth) {
+    if (!isFirebaseConfigured) {
       setLoading(false);
       return;
     }
 
-    const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (!firebaseUser) {
-        setUser(null);
-        setLoading(false);
-        return;
-      }
+    let cancelled = false;
+    let unsubscribeAuth: (() => void) | null = null;
+    let rafId: number | null = null;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
 
-      try {
-        const profile = await ensureUserInitialized(firebaseUser, {
-          createDefaultWallet: false,
+    const startSubscription = () => {
+      void loadAuthService().then((svc) => {
+        if (cancelled) return;
+        unsubscribeAuth = svc.subscribeFirebaseAuthState(async (firebaseUser) => {
+          if (cancelled) return;
+          if (!firebaseUser) {
+            clearSavedAuthHint();
+            setUser(null);
+            setLoading(false);
+            return;
+          }
+
+          writeSavedAuthHint(true);
+          try {
+            const profile = await svc.ensureUserInitialized(firebaseUser, {
+              createDefaultWallet: false,
+            });
+            if (!cancelled) {
+              setUser(profile);
+            }
+          } catch {
+            if (!cancelled) {
+              setUser({
+                uid: firebaseUser.uid,
+                displayName:
+                  firebaseUser.displayName ||
+                  firebaseUser.email?.split('@')[0] ||
+                  'Pengguna Dompetin',
+                email: firebaseUser.email || '',
+                currency: 'IDR',
+                authProvider:
+                  firebaseUser.providerData[0]?.providerId === 'google.com'
+                    ? 'google.com'
+                    : 'password',
+                createdAt: new Date(),
+              });
+            }
+          } finally {
+            if (!cancelled) {
+              setLoading(false);
+            }
+          }
         });
-        setUser(profile);
-      } catch {
-        setUser({
-          uid: firebaseUser.uid,
-          displayName:
-            firebaseUser.displayName ||
-            firebaseUser.email?.split('@')[0] ||
-            'Pengguna Dompetin',
-          email: firebaseUser.email || '',
-          currency: 'IDR',
-          authProvider:
-            firebaseUser.providerData[0]?.providerId === 'google.com'
-              ? 'google.com'
-              : 'password',
-          createdAt: new Date(),
-        });
-      } finally {
-        setLoading(false);
-      }
-    });
+      });
+    };
+
+    if (readSavedAuthHint()) {
+      startSubscription();
+    } else if (typeof window !== 'undefined' && 'requestAnimationFrame' in window) {
+      rafId = window.requestAnimationFrame(() => {
+        timerId = setTimeout(startSubscription, 0);
+      });
+    } else {
+      startSubscription();
+    }
 
     return () => {
-      unsubscribe();
+      cancelled = true;
+      if (rafId !== null && typeof window !== 'undefined') {
+        window.cancelAnimationFrame(rafId);
+      }
+      if (timerId !== null) {
+        clearTimeout(timerId);
+      }
+      unsubscribeAuth?.();
     };
   }, []);
 
   const signInEmail = useCallback(
     async (email: string, password: string, rememberSession = true) => {
-      const profile = await loginWithEmail(email, password, rememberSession);
+      const svc = await loadAuthService();
+      const profile = await svc.loginWithEmail(email, password, rememberSession);
+      writeSavedAuthHint(rememberSession);
       setUser(profile);
     },
     []
@@ -103,25 +211,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password: string;
       createDefaultWallet?: boolean;
     }) => {
-      const profile = await registerWithEmail(params);
+      const svc = await loadAuthService();
+      const profile = await svc.registerWithEmail(params);
+      writeSavedAuthHint(true);
       setUser(profile);
     },
     []
   );
 
   const signInGoogle = useCallback(async () => {
-    const profile = await loginWithGoogle();
+    const svc = await loadAuthService();
+    const profile = await svc.loginWithGoogle();
     if (profile) {
+      writeSavedAuthHint(true);
       setUser(profile);
     }
   }, []);
 
   const resetPassword = useCallback(async (email: string) => {
-    await sendPasswordReset(email);
+    const svc = await loadAuthService();
+    await svc.sendPasswordReset(email);
   }, []);
 
   const signOutUser = useCallback(async () => {
-    await logoutFirebaseUser();
+    clearSavedAuthHint();
+    const svc = await loadAuthService();
+    await svc.logoutFirebaseUser();
     setUser(null);
   }, []);
 

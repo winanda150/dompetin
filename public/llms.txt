@@ -1,0 +1,17 @@
+# Dompetin - Pengelolaan Keuangan Pribadi
+
+> Dompetin adalah aplikasi web pengelolaan keuangan pribadi real-time berbahasa Indonesia untuk mencatat pengeluaran dan pemasukan harian di bawah 5 detik, menyatukan saldo rekening bank, e-wallet, serta uang tunai, mengendalikan batas anggaran bulanan, memantau target tabungan, dan mengekspor laporan rekap resmi ke PDF A4 maupun Excel (.xlsx).
+
+## Akses Utama
+
+- [Dompetin - Pengelolaan Keuangan Pribadi](https://dompetinn.vercel.app/): Aplikasi utama pencatatan transaksi harian, manajemen dompet, laporan arus kas, batas anggaran bulanan, dan target tabungan.
+- [Peta Situs XML Dompetin](https://dompetinn.vercel.app/sitemap.xml): Indeks URL resmi untuk mesin pencari.
+
+## Fitur Utama Aplikasi
+
+- **Pencatatan Transaksi Cepat:** Catat pemasukan dan pengeluaran Rupiah secara instan dengan tombol nominal cepat, kategori terstruktur, dan pratinjau dampak saldo dompet.
+- **Manajemen Multi-Dompet & Pindah Saldo:** Gabungkan saldo Rekening Bank, E-Wallet, dan Uang Tunai dalam satu ringkasan saldo bersih lengkap dengan transfer internal atomik dan riwayat mutasi.
+- **Laporan Arus Kas & Batas Anggaran:** Pantau tren pemasukan vs pengeluaran 3 dan 6 bulan terakhir serta kendalikan batas belanja per kategori pengeluaran.
+- **Target Tabungan:** Buat target dana darurat atau tujuan finansial dan catat setoran tabungan langsung dari dompet sumber secara akurat.
+- **Ekspor Rekap PDF & Excel (.xlsx):** Unduh rekapitulasi transaksi bulanan siap cetak dalam format PDF A4 maupun spreadsheet Excel 3 sheet berformula aktif.
+- **Sinkronisasi Real-Time & Offline-First:** Data tersinkronisasi lintas perangkat (Mobile, Tablet, Desktop) menggunakan Firebase Authentication dan Cloud Firestore dengan dukungan cache lokal saat koneksi terputus.

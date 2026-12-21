@@ -80,7 +80,7 @@ Token warna didefinisikan menggunakan CSS custom properties RGB di `src/index.cs
 4. **List (`TransactionRow`):** Baris transaksi kronologis dengan ikon kategori, dompet/tujuan transfer, jam, serta nominal rata kanan (`tabular-nums`).
 5. **Modal & Sheet (`ModalDialog`):** Menggunakan elemen HTML `<dialog>` native dengan `overscroll-behavior: contain` dan backdrop blur—tampil sebagai *Bottom Sheet* penuh (`max-sm:max-w-full`) di Mobile dan dialog terpusat di Tablet/Desktop.
 6. **Template Ekspor PDF (`PrintableRecapReport`) & Excel (`exportRecap.ts`):**
-   - **PDF:** A4 portrait tanpa margin browser (`@page { margin: 0 }`), aksen atas `#005F49`, kop berlogo + badge `REKAP RESMI`, kotak metadata kanan berzona waktu (`WIB`/`WITA`/`WIT`), 3 kartu ringkasan arus kas, grid arus per dompet, tabel 6 kolom bergaris pemisah vertikal dengan header rata tengah `font-bold`, subtotal, dan *footer* penuh di bawah halaman (`Dompetin - Pengelolaan Keuangan` | `Halaman 1 dari 1`).
+   - **PDF:** A4 portrait tanpa margin browser (`@page { margin: 0 }`), aksen atas `#005F49`, kop berlogo + badge `REKAP RESMI`, kotak metadata kanan berzona waktu (`WIB`/`WITA`/`WIT`), 3 kartu ringkasan arus kas, grid arus per dompet, tabel 6 kolom bergaris pemisah vertikal dengan header rata tengah `font-bold`, subtotal, dan *footer* penuh di bawah halaman (`Dompetin - Pengelolaan Keuangan Pribadi` | `Halaman 1 dari 1`).
    - **Excel (`.xlsx`):** Workbook 3 sheet (`Transaksi`, `Ringkasan Kategori`, `Saldo Dompet`) dengan ikon `favicon.svg` di `A1`, AutoFilter di baris header, padding teks `indent: 1`, warna sel semantik, dan formula aktif (`SUMIF`, `SUM`, `=C-D`, `=D/C`).
 
 ---
