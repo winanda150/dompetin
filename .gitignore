@@ -44,9 +44,7 @@ pnpm-debug.log*
 *.stitch
 
 # Editor & OS
-.vscode/*
-!.vscode/settings.json
-!.vscode/extensions.json
+.vscode/
 .idea/
 .DS_Store
 Thumbs.db
