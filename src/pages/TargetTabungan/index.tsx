@@ -160,6 +160,10 @@ export default function TargetTabunganPage() {
             <img
               src={savingGoalIllustration}
               alt="Ilustrasi menabung Dompetin"
+              width={360}
+              height={269}
+              loading="lazy"
+              decoding="async"
               className="h-16 w-20 shrink-0 rounded-lg object-cover sm:hidden"
             />
           </div>
@@ -200,6 +204,10 @@ export default function TargetTabunganPage() {
         <img
           src={savingGoalIllustration}
           alt="Ilustrasi menabung Dompetin"
+          width={360}
+          height={269}
+          loading="lazy"
+          decoding="async"
           className="hidden h-28 w-36 shrink-0 rounded-xl object-cover sm:block lg:hidden"
         />
 
@@ -243,6 +251,10 @@ export default function TargetTabunganPage() {
           <img
             src={savingGoalIllustration}
             alt="Ilustrasi menabung Dompetin"
+            width={360}
+            height={269}
+            loading="lazy"
+            decoding="async"
             className="h-24 w-36 shrink-0 rounded-xl object-cover"
           />
         </div>

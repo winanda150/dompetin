@@ -26,6 +26,7 @@ import {
 } from '../../types/finance';
 import {
   formatMonthKeyLabel,
+  getRecentMonthOptions,
   groupTransactionsByDate,
 } from '../../utils/dateGrouping';
 import { exportTransactionsToXlsx } from '../../utils/exportRecap';
@@ -53,7 +54,8 @@ export default function RiwayatTransaksiPage() {
   const { pageParams, navigateTo } = useAppNavigation();
   const initialWalletFilter = pageParams.walletId || 'all';
 
-  const selectedMonth = currentMonthKey;
+  const periodOptions = useMemo(() => getRecentMonthOptions(new Date(), 6), []);
+  const [selectedMonth, setSelectedMonth] = useState<string>(currentMonthKey);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [typeFilter, setTypeFilter] = useState<FilterChipType>('all');
   const [walletFilter, setWalletFilter] = useState<string>(initialWalletFilter);
@@ -66,6 +68,7 @@ export default function RiwayatTransaksiPage() {
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [listError, setListError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState<number>(0);
+  const hasLoadedExtraRef = useRef<boolean>(false);
 
   const [monthBudget, setMonthBudget] = useState<Budget>(() =>
     createEmptyBudget(selectedMonth)
@@ -80,15 +83,17 @@ export default function RiwayatTransaksiPage() {
     setLoadingList(true);
     setListError(null);
     setExtraItems([]);
+    hasLoadedExtraRef.current = false;
 
     const unsubList = subscribeFirstTransactionsPage(
       user.uid,
       selectedMonth,
       (res) => {
         setFirstPageItems(res.items);
-        setHasMore(res.hasMore);
-        setCursor(res.cursor);
-        setExtraItems([]);
+        if (!hasLoadedExtraRef.current) {
+          setHasMore(res.hasMore);
+          setCursor(res.cursor);
+        }
         setLoadingList(false);
       },
       (err) => {
@@ -121,6 +126,7 @@ export default function RiwayatTransaksiPage() {
         selectedMonth,
         cursor
       );
+      hasLoadedExtraRef.current = true;
       setExtraItems((prev) => {
         const existingIds = new Set([
           ...firstPageItems.map((i) => i.id),
@@ -147,10 +153,45 @@ export default function RiwayatTransaksiPage() {
     [wallets]
   );
 
-  const combinedTransactions = useMemo(
-    () => [...firstPageItems, ...extraItems],
-    [firstPageItems, extraItems]
-  );
+  const combinedTransactions = useMemo(() => {
+    const firstIds = new Set(firstPageItems.map((i) => i.id));
+    const uniqueExtra = extraItems.filter((item) => !firstIds.has(item.id));
+    return [...firstPageItems, ...uniqueExtra];
+  }, [firstPageItems, extraItems]);
+
+  const handleUpdateTransaction = async (
+    txId: string,
+    input: {
+      type: 'expense' | 'income';
+      amount: number;
+      walletId: string;
+      category: string;
+      note?: string;
+      occurredAt: Date;
+    }
+  ) => {
+    await updateTransactionById(txId, input);
+    setExtraItems((prev) =>
+      prev.map((item) =>
+        item.id === txId
+          ? {
+              ...item,
+              type: input.type,
+              amount: input.amount,
+              walletId: input.walletId,
+              category: input.category,
+              note: input.note,
+              occurredAt: input.occurredAt,
+            }
+          : item
+      )
+    );
+  };
+
+  const handleDeleteTransaction = async (txId: string) => {
+    await deleteTransactionById(txId);
+    setExtraItems((prev) => prev.filter((item) => item.id !== txId));
+  };
 
   const filteredTransactions = useMemo(() => {
     const keyword = searchQuery.trim().toLowerCase();
@@ -346,35 +387,54 @@ export default function RiwayatTransaksiPage() {
             />
           </div>
 
-          <div
-            role="group"
-            aria-label="Filter jenis transaksi"
-            className="flex items-center gap-1.5 sm:shrink-0"
-          >
-            {(
-              [
-                { id: 'all', label: 'Semua' },
-                { id: 'expense', label: 'Pengeluaran' },
-                { id: 'income', label: 'Pemasukan' },
-              ] as const
-            ).map((chip) => {
-              const active = typeFilter === chip.id;
-              return (
-                <button
-                  key={chip.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setTypeFilter(chip.id)}
-                  className={`min-h-[34px] shrink-0 rounded-full px-4 py-1.5 text-label-sm transition-colors duration-state ease-state ${
-                    active
-                      ? 'bg-primary text-primary-on'
-                      : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-variant sm:bg-surface-container-low'
-                  }`}
-                >
-                  {chip.label}
-                </button>
-              );
-            })}
+          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+            <label htmlFor="tx-month-select" className="sr-only">
+              Pilih bulan transaksi
+            </label>
+            <select
+              id="tx-month-select"
+              aria-label="Pilih bulan transaksi"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="min-h-[36px] appearance-none rounded-full border border-outline-variant/50 bg-surface-container-lowest px-4 py-1.5 text-label-sm text-on-surface focus:border-primary focus:outline-none sm:bg-surface-container-low"
+            >
+              {periodOptions.map((opt) => (
+                <option key={opt.monthKey} value={opt.monthKey}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+
+            <div
+              role="group"
+              aria-label="Filter jenis transaksi"
+              className="flex items-center gap-1.5"
+            >
+              {(
+                [
+                  { id: 'all', label: 'Semua' },
+                  { id: 'expense', label: 'Pengeluaran' },
+                  { id: 'income', label: 'Pemasukan' },
+                ] as const
+              ).map((chip) => {
+                const active = typeFilter === chip.id;
+                return (
+                  <button
+                    key={chip.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setTypeFilter(chip.id)}
+                    className={`min-h-[36px] shrink-0 rounded-full px-4 py-1.5 text-label-sm transition-colors duration-state ease-state ${
+                      active
+                        ? 'bg-primary text-primary-on'
+                        : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-variant sm:bg-surface-container-low'
+                    }`}
+                  >
+                    {chip.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -533,8 +593,8 @@ export default function RiwayatTransaksiPage() {
       <TransactionDetailModal
         transaction={activeTx}
         onClose={() => setActiveTx(null)}
-        onUpdate={updateTransactionById}
-        onDelete={deleteTransactionById}
+        onUpdate={handleUpdateTransaction}
+        onDelete={handleDeleteTransaction}
       />
 
       <ExportRecapModal

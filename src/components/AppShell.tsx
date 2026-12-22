@@ -77,6 +77,17 @@ const MOBILE_NAV_ITEMS: NavItem[] = [
   },
 ];
 
+const DEFAULT_DOC_TITLE = 'Dompetin - Pengelolaan Keuangan Pribadi';
+
+const PAGE_TITLES: Record<AppPageId, string> = {
+  beranda: 'Beranda — Dompetin',
+  catat: 'Catat Transaksi — Dompetin',
+  transaksi: 'Riwayat Transaksi — Dompetin',
+  anggaran: 'Laporan & Anggaran — Dompetin',
+  dompet: 'Dompet & Rekening — Dompetin',
+  tabungan: 'Target Tabungan — Dompetin',
+};
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, signOutUser } = useAuth();
   const { isOffline, toasts, dismissToast } = useFinance();
@@ -89,6 +100,13 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     mainScrollRef.current?.scrollTo?.(0, 0);
+  }, [activePage]);
+
+  useEffect(() => {
+    document.title = PAGE_TITLES[activePage] || DEFAULT_DOC_TITLE;
+    return () => {
+      document.title = DEFAULT_DOC_TITLE;
+    };
   }, [activePage]);
 
   useEffect(() => {
@@ -233,47 +251,6 @@ export function AppShell({ children }: { children: ReactNode }) {
             Koneksi offline: perubahan disimpan ke cache perangkat dan akan
             tersinkronisasi otomatis saat kembali online.
           </div>
-        ) : null}
-
-        {/* Header Mobile & Tablet (< 1024px) — disembunyikan di halaman yang memiliki header kontekstual khusus */}
-        {activePage !== 'beranda' &&
-        activePage !== 'transaksi' &&
-        activePage !== 'anggaran' &&
-        activePage !== 'dompet' &&
-        activePage !== 'tabungan' ? (
-          <header className="sticky top-0 z-20 border-b border-outline-variant/35 bg-surface/90 px-page-margin py-3 backdrop-blur-md sm:px-6 lg:hidden">
-            <div className="flex w-full items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => handleNavClick('beranda')}
-                className="flex items-center gap-2 text-left"
-              >
-                <DompetinLogoIcon size={36} className="h-9 w-9" />
-                <span className="font-display text-title-md text-on-surface">
-                  Dompetin
-                </span>
-              </button>
-
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => navigateTo('catat')}
-                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-primary px-3.5 py-2 text-label-lg text-primary-on transition-colors duration-state ease-state hover:bg-primary-container"
-                >
-                  <Icon name="add" size={19} />
-                  <span>Catat</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void signOutUser()}
-                  aria-label="Keluar akun"
-                  className="inline-flex h-11 w-11 items-center justify-center rounded-md text-on-surface-variant transition-colors duration-state ease-state hover:bg-surface-container-low hover:text-on-surface"
-                >
-                  <Icon name="logout" size={20} />
-                </button>
-              </div>
-            </div>
-          </header>
         ) : null}
 
         <main

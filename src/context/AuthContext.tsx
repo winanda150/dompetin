@@ -29,26 +29,54 @@ function getSafeStorage(kind: 'localStorage' | 'sessionStorage'): Storage | null
   return null;
 }
 
-function readSavedAuthHint(): boolean {
-  const local = getSafeStorage('localStorage');
-  const session = getSafeStorage('sessionStorage');
+function hasFirebaseAuthKey(store: Storage | null): boolean {
+  if (!store) return false;
   try {
-    if (local?.getItem(AUTH_SESSION_HINT_KEY) === '1') return true;
-    if (session?.getItem(AUTH_SESSION_HINT_KEY) === '1') return true;
-
-    for (const store of [local, session]) {
-      if (!store || typeof store.length !== 'number') continue;
-      for (let i = 0; i < store.length; i += 1) {
-        const key = store.key(i);
-        if (key && key.startsWith('firebase:authUser:')) {
-          return true;
-        }
+    if (typeof store.length !== 'number') return false;
+    for (let i = 0; i < store.length; i += 1) {
+      const key = store.key(i);
+      if (key && key.startsWith('firebase:authUser:')) {
+        return true;
       }
     }
   } catch {
     // Ignore storage iteration errors
   }
   return false;
+}
+
+function readSavedAuthHint(): boolean {
+  const local = getSafeStorage('localStorage');
+  const session = getSafeStorage('sessionStorage');
+  try {
+    if (hasFirebaseAuthKey(local) || hasFirebaseAuthKey(session)) {
+      return true;
+    }
+    if (local?.getItem(AUTH_SESSION_HINT_KEY) === '1') return true;
+    if (session?.getItem(AUTH_SESSION_HINT_KEY) === '1') return true;
+  } catch {
+    // Ignore storage read errors
+  }
+  return false;
+}
+
+function syncSavedAuthHintFromStorage(): void {
+  const local = getSafeStorage('localStorage');
+  const session = getSafeStorage('sessionStorage');
+  try {
+    if (hasFirebaseAuthKey(local)) {
+      local?.setItem(AUTH_SESSION_HINT_KEY, '1');
+      session?.setItem(AUTH_SESSION_HINT_KEY, '1');
+    } else if (hasFirebaseAuthKey(session)) {
+      local?.removeItem(AUTH_SESSION_HINT_KEY);
+      session?.setItem(AUTH_SESSION_HINT_KEY, '1');
+    } else {
+      local?.setItem(AUTH_SESSION_HINT_KEY, '1');
+      session?.setItem(AUTH_SESSION_HINT_KEY, '1');
+    }
+  } catch {
+    // Ignore storage quota / privacy errors
+  }
 }
 
 function writeSavedAuthHint(rememberSession = true): void {
@@ -138,7 +166,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return;
           }
 
-          writeSavedAuthHint(true);
+          syncSavedAuthHintFromStorage();
           try {
             const profile = await svc.ensureUserInitialized(firebaseUser, {
               createDefaultWallet: false,

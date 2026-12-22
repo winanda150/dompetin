@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { DompetinLogoIcon } from '../../components/DompetinLogo';
 import { Icon } from '../../components/Icon';
 import { ModalDialog } from '../../components/ModalDialog';
@@ -40,6 +46,8 @@ export default function MasukDaftarPage() {
   const [submittingAction, setSubmittingAction] = useState<SubmittingAction>(null);
   const isSubmitting = submittingAction !== null;
   const googleAttemptIdRef = useRef(0);
+  const loginTabRef = useRef<HTMLButtonElement | null>(null);
+  const registerTabRef = useRef<HTMLButtonElement | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [resendInfo, setResendInfo] = useState<string | null>(null);
 
@@ -66,8 +74,35 @@ export default function MasukDaftarPage() {
   const switchTab = (target: 'login' | 'register') => {
     googleAttemptIdRef.current += 1;
     setCardState(target);
+    setShowPassword(false);
     setErrorMsg(null);
     setResendInfo(null);
+  };
+
+  const handleTabListKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (
+      e.key !== 'ArrowLeft' &&
+      e.key !== 'ArrowRight' &&
+      e.key !== 'Home' &&
+      e.key !== 'End'
+    ) {
+      return;
+    }
+    e.preventDefault();
+    const target: 'login' | 'register' =
+      e.key === 'Home'
+        ? 'login'
+        : e.key === 'End'
+          ? 'register'
+          : cardState === 'login'
+            ? 'register'
+            : 'login';
+    switchTab(target);
+    if (target === 'login') {
+      loginTabRef.current?.focus();
+    } else {
+      registerTabRef.current?.focus();
+    }
   };
 
   const handleLoginSubmit = async (e: FormEvent) => {
@@ -108,7 +143,7 @@ export default function MasukDaftarPage() {
     }
     if (!acceptedLegal) {
       setErrorMsg(
-        'Centang persetujuan Terms of Service dan Privacy Policy terlebih dulu.'
+        'Centang persetujuan Syarat & Ketentuan dan Kebijakan Privasi terlebih dulu.'
       );
       return;
     }
@@ -252,26 +287,35 @@ export default function MasukDaftarPage() {
           <div className="flex w-full flex-col gap-4 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-6 shadow-ambient md:gap-6 md:rounded-none md:border-0 md:bg-transparent md:p-0 md:shadow-none lg:max-w-md lg:rounded-xl lg:border lg:border-outline-variant/40 lg:bg-surface-container-lowest lg:p-8 lg:shadow-ambient">
             {cardState === 'login' || cardState === 'register' ? (
               <div className="flex flex-col gap-4 md:gap-6">
-                <div className="hidden flex-col gap-1 md:flex">
-                  <h1 className="font-display text-headline-lg text-on-surface">
-                    Masuk ke Dompetin
+                <div className="flex flex-col gap-1">
+                  <h1 className="font-display text-title-md text-on-surface md:text-headline-lg">
+                    {cardState === 'login'
+                      ? 'Masuk ke Dompetin'
+                      : 'Daftar akun Dompetin'}
                   </h1>
                   <p className="text-body-md text-on-surface-variant">
-                    Gunakan akun email atau Google untuk mengakses dompetmu.
+                    {cardState === 'login'
+                      ? 'Gunakan akun email atau Google untuk mengakses dompetmu.'
+                      : 'Buat akun gratis untuk mencatat arus kas dan target tabunganmu.'}
                   </p>
                 </div>
 
                 <div
                   role="tablist"
                   aria-label="Pilih mode autentikasi"
+                  onKeyDown={handleTabListKeyDown}
                   className="grid grid-cols-2 gap-1 rounded-md bg-surface-container-low p-1"
                 >
                   <button
+                    ref={loginTabRef}
+                    id="tab-login"
                     type="button"
                     role="tab"
                     aria-selected={cardState === 'login'}
+                    aria-controls="panel-auth"
+                    tabIndex={cardState === 'login' ? 0 : -1}
                     onClick={() => switchTab('login')}
-                    className={`min-h-[40px] rounded-sm px-4 py-2 text-label-lg transition-colors duration-state ease-state lg:py-2.5 ${
+                    className={`min-h-[44px] rounded-sm px-4 py-2 text-label-lg transition-colors duration-state ease-state lg:py-2.5 ${
                       cardState === 'login'
                         ? 'bg-surface-container-lowest text-primary shadow-sm'
                         : 'text-on-surface-variant hover:text-on-surface'
@@ -280,11 +324,15 @@ export default function MasukDaftarPage() {
                     Masuk
                   </button>
                   <button
+                    ref={registerTabRef}
+                    id="tab-register"
                     type="button"
                     role="tab"
                     aria-selected={cardState === 'register'}
+                    aria-controls="panel-auth"
+                    tabIndex={cardState === 'register' ? 0 : -1}
                     onClick={() => switchTab('register')}
-                    className={`min-h-[40px] rounded-sm px-4 py-2 text-label-lg transition-colors duration-state ease-state lg:py-2.5 ${
+                    className={`min-h-[44px] rounded-sm px-4 py-2 text-label-lg transition-colors duration-state ease-state lg:py-2.5 ${
                       cardState === 'register'
                         ? 'bg-surface-container-lowest text-primary shadow-sm'
                         : 'text-on-surface-variant hover:text-on-surface'
@@ -294,6 +342,13 @@ export default function MasukDaftarPage() {
                   </button>
                 </div>
 
+                <div
+                  id="panel-auth"
+                  role="tabpanel"
+                  aria-labelledby={
+                    cardState === 'login' ? 'tab-login' : 'tab-register'
+                  }
+                >
                 {cardState === 'login' ? (
                   <form
                     onSubmit={handleLoginSubmit}
@@ -337,9 +392,10 @@ export default function MasukDaftarPage() {
                           type="button"
                           onClick={() => {
                             setCardState('forgot');
+                            setShowPassword(false);
                             setErrorMsg(null);
                           }}
-                          className="text-label-sm text-primary hover:underline"
+                          className="-my-2.5 inline-flex min-h-[44px] items-center px-1 text-label-sm text-primary hover:underline"
                         >
                           Lupa kata sandi?
                         </button>
@@ -358,7 +414,7 @@ export default function MasukDaftarPage() {
                             setPassword(e.target.value);
                             if (errorMsg) setErrorMsg(null);
                           }}
-                          className="min-h-[44px] w-full rounded-md border border-outline-variant/60 bg-surface-container-low pl-4 pr-11 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none lg:py-3"
+                          className="min-h-[44px] w-full rounded-md border border-outline-variant/60 bg-surface-container-low pl-4 pr-12 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none lg:py-3"
                         />
                         <button
                           type="button"
@@ -369,7 +425,7 @@ export default function MasukDaftarPage() {
                               : 'Tampilkan kata sandi'
                           }
                           aria-pressed={showPassword}
-                          className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-on-surface-variant transition-colors duration-state ease-state hover:bg-surface-variant hover:text-on-surface"
+                          className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-on-surface-variant transition-colors duration-state ease-state hover:bg-surface-variant hover:text-on-surface"
                         >
                           <Icon
                             name={showPassword ? 'visibility_off' : 'visibility'}
@@ -496,7 +552,7 @@ export default function MasukDaftarPage() {
                             setPassword(e.target.value);
                             if (errorMsg) setErrorMsg(null);
                           }}
-                          className="min-h-[44px] w-full rounded-md border border-outline-variant/60 bg-surface-container-low pl-4 pr-11 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none lg:py-3"
+                          className="min-h-[44px] w-full rounded-md border border-outline-variant/60 bg-surface-container-low pl-4 pr-12 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none lg:py-3"
                         />
                         <button
                           type="button"
@@ -507,7 +563,7 @@ export default function MasukDaftarPage() {
                               : 'Tampilkan kata sandi'
                           }
                           aria-pressed={showPassword}
-                          className="absolute right-2 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-on-surface-variant transition-colors duration-state ease-state hover:bg-surface-variant hover:text-on-surface"
+                          className="absolute right-0.5 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-on-surface-variant transition-colors duration-state ease-state hover:bg-surface-variant hover:text-on-surface"
                         >
                           <Icon
                             name={showPassword ? 'visibility_off' : 'visibility'}
@@ -523,7 +579,7 @@ export default function MasukDaftarPage() {
                           id="register-legal"
                           type="checkbox"
                           checked={acceptedLegal}
-                          aria-label="I agree to the Terms of Service and Privacy Policy"
+                          aria-label="Saya menyetujui Syarat & Ketentuan dan Kebijakan Privasi"
                           onChange={(e) => {
                             setAcceptedLegal(e.target.checked);
                             if (errorMsg) setErrorMsg(null);
@@ -536,27 +592,27 @@ export default function MasukDaftarPage() {
                           htmlFor="register-legal"
                           className="cursor-pointer"
                         >
-                          I agree to the
+                          Saya menyetujui
                         </label>{' '}
                         <button
                           type="button"
                           onClick={() => setLegalModal('terms')}
                           className="inline font-semibold leading-snug text-primary hover:underline"
                         >
-                          Terms of Service
+                          Syarat &amp; Ketentuan
                         </button>{' '}
                         <label
                           htmlFor="register-legal"
                           className="cursor-pointer"
                         >
-                          and
+                          dan
                         </label>{' '}
                         <button
                           type="button"
                           onClick={() => setLegalModal('privacy')}
                           className="inline font-semibold leading-snug text-primary hover:underline"
                         >
-                          Privacy Policy
+                          Kebijakan Privasi
                         </button>
                       </p>
                     </div>
@@ -578,6 +634,7 @@ export default function MasukDaftarPage() {
                     </button>
                   </form>
                 )}
+                </div>
 
                 <div className="flex items-center gap-2">
                   <div className="h-px flex-1 bg-outline-variant/50" />
@@ -792,7 +849,7 @@ export default function MasukDaftarPage() {
         open={legalModal !== null}
         onClose={() => setLegalModal(null)}
         title={
-          legalModal === 'terms' ? 'Terms of Service' : 'Privacy Policy'
+          legalModal === 'terms' ? 'Syarat & Ketentuan' : 'Kebijakan Privasi'
         }
         subtitle="Dompetin"
       >

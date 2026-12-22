@@ -84,11 +84,33 @@ const FinanceContext = createContext<FinanceContextValue | null>(null);
 
 export function FinanceProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
-  const currentMonthKey = useMemo(() => toLocalMonthKey(new Date()), []);
+  const [currentMonthKey, setCurrentMonthKey] = useState<string>(() =>
+    toLocalMonthKey(new Date())
+  );
   const previousMonthKey = useMemo(
     () => getPreviousMonthKey(currentMonthKey),
     [currentMonthKey]
   );
+
+  useEffect(() => {
+    const syncMonthKey = () => {
+      const latest = toLocalMonthKey(new Date());
+      setCurrentMonthKey((prev) => (prev === latest ? prev : latest));
+    };
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncMonthKey();
+      }
+    };
+    window.addEventListener('focus', syncMonthKey);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    const intervalId = window.setInterval(syncMonthKey, 60 * 60 * 1000);
+    return () => {
+      window.removeEventListener('focus', syncMonthKey);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.clearInterval(intervalId);
+    };
+  }, []);
 
   const [wallets, setWallets] = useState<Wallet[]>([]);
   const [recentTransactions, setRecentTransactions] = useState<Transaction[]>(

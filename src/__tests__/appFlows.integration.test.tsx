@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { toLocalMonthKey } from '../utils/dateGrouping';
 import {
   createEmptyBudget,
@@ -389,13 +389,24 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Kembali ke Masuk/i }));
 
+    fireEvent.click(screen.getByRole('button', { name: /Tampilkan kata sandi/i }));
+    expect(
+      screen.getByRole('button', { name: /Sembunyikan kata sandi/i })
+    ).toBeTruthy();
+
     fireEvent.click(screen.getByRole('tab', { name: 'Daftar' }));
+    expect(
+      screen.getByRole('heading', { name: /Daftar akun Dompetin/i })
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: /Tampilkan kata sandi/i })
+    ).toBeTruthy();
     expect(
       screen.getByRole('button', { name: /Buat akun Dompetin/i })
     ).toBeTruthy();
     expect(
       screen.getByRole('checkbox', {
-        name: /I agree to the Terms of Service and Privacy Policy/i,
+        name: /Saya menyetujui Syarat & Ketentuan dan Kebijakan Privasi/i,
       })
     ).toBeTruthy();
     expect(window.location.pathname).toBe('/');
@@ -447,6 +458,19 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     expect(await screen.findByText('Rp 18.450.000')).toBeTruthy();
     expect(screen.getByText('4 Dompet Aktif')).toBeTruthy();
 
+    // Verifikasi fitur sembunyikan saldo menyamarkan semua nominal (termasuk dompet, pemasukan, target)
+    fireEvent.click(
+      screen.getByRole('button', { name: /Sembunyikan nominal saldo/i })
+    );
+    expect(screen.queryByText('Rp 18.450.000')).toBeNull();
+    expect(screen.queryByText('Rp 12.800.000')).toBeNull();
+    expect(screen.queryByText('+Rp 9.850.000')).toBeNull();
+    expect(screen.queryByText('Rp 17.000.000')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: /Tampilkan nominal saldo/i })
+    );
+    expect(screen.getByText('Rp 18.450.000')).toBeTruthy();
+
     fireEvent.click(
       screen.getByRole('button', { name: /\+ Tambah tabungan/i })
     );
@@ -492,6 +516,18 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
       name: /Muat lebih banyak/i,
     });
     fireEvent.click(loadMoreBtn);
+    expect(
+      (await screen.findAllByText('Transaksi contoh 11')).length
+    ).toBeGreaterThan(0);
+
+    // Simulasi pembaruan real-time snapshot: halaman ke-2 tidak boleh hilang/reset
+    act(() => {
+      notifyTestStore();
+    });
+    expect(screen.getAllByText('Transaksi contoh 11').length).toBeGreaterThan(0);
+    expect(
+      screen.getByLabelText(/Pilih bulan transaksi/i)
+    ).toBeTruthy();
 
     const searchInput = screen.getByPlaceholderText(
       /Cari catatan, kategori, atau dompet/i

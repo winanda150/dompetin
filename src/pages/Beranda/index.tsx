@@ -371,7 +371,10 @@ export default function BerandaPage() {
 
             <div className="flex flex-col gap-1">
               <p className="font-display text-headline-md tabular-nums text-primary lg:text-[1.125rem] xl:text-headline-md">
-                {formatSignedRupiah(currentBudget.totalIncome, 'income')}
+                {maskCurrencyText(
+                  formatSignedRupiah(currentBudget.totalIncome, 'income'),
+                  hideBalances
+                )}
               </p>
               <span className="hidden text-label-sm text-on-surface-variant lg:block">
                 Bulan {monthLabel}
@@ -397,7 +400,10 @@ export default function BerandaPage() {
 
             <div className="flex flex-col gap-1">
               <p className="font-display text-headline-md tabular-nums text-error lg:text-[1.125rem] xl:text-headline-md">
-                {formatSignedRupiah(currentBudget.totalSpent, 'expense')}
+                {maskCurrencyText(
+                  formatSignedRupiah(currentBudget.totalSpent, 'expense'),
+                  hideBalances
+                )}
               </p>
               <span className="hidden text-label-sm text-on-surface-variant lg:block">
                 Bulan {monthLabel}
@@ -465,7 +471,7 @@ export default function BerandaPage() {
                     {wallet.name}
                   </p>
                   <p className="font-mono text-mono-md tabular-nums text-on-surface lg:text-mono-lg">
-                    {formatRupiah(wallet.balance)}
+                    {maskCurrencyText(formatRupiah(wallet.balance), hideBalances)}
                   </p>
                 </div>
               </button>
@@ -592,6 +598,7 @@ export default function BerandaPage() {
                     transaction={tx}
                     walletsMap={walletsMap}
                     compact
+                    hideAmount={hideBalances}
                     hideIconOnTablet
                   />
                 ))}
@@ -643,19 +650,26 @@ export default function BerandaPage() {
 
             <div className="order-3 flex items-baseline justify-between gap-2 lg:order-2">
               <p className="font-mono text-mono-md tabular-nums text-on-surface lg:text-mono-lg">
-                {formatRupiah(currentBudget.totalSpent)}
+                {maskCurrencyText(
+                  formatRupiah(currentBudget.totalSpent),
+                  hideBalances
+                )}
               </p>
               <p className="text-body-md tabular-nums text-on-surface-variant sm:text-label-sm lg:text-body-md">
-                dari {formatRupiah(currentBudget.totalLimit)}
+                dari{' '}
+                {maskCurrencyText(
+                  formatRupiah(currentBudget.totalLimit),
+                  hideBalances
+                )}
               </p>
             </div>
 
             <div className="order-4 hidden flex-wrap items-center justify-between gap-2 text-body-md text-on-surface-variant lg:flex">
               <span>
                 {budgetStatus.remaining !== null && budgetStatus.remaining >= 0
-                  ? `Tersisa ${formatRupiah(budgetStatus.remaining)} untuk ${remainingDays} hari ke depan.`
+                  ? `Tersisa ${maskCurrencyText(formatRupiah(budgetStatus.remaining), hideBalances)} untuk ${remainingDays} hari ke depan.`
                   : budgetStatus.remaining !== null
-                    ? `Melebihi batas ${formatRupiah(Math.abs(budgetStatus.remaining))}.`
+                    ? `Melebihi batas ${maskCurrencyText(formatRupiah(Math.abs(budgetStatus.remaining)), hideBalances)}.`
                     : 'Anggaran bulanan belum dibatasi.'}
               </span>
               <button
@@ -689,7 +703,11 @@ export default function BerandaPage() {
                         {priorityGoal.title}
                       </h2>
                       <p className="text-label-sm tabular-nums text-on-surface-variant">
-                        Target {formatRupiah(priorityGoal.targetAmount)}
+                        Target{' '}
+                        {maskCurrencyText(
+                          formatRupiah(priorityGoal.targetAmount),
+                          hideBalances
+                        )}
                       </p>
                     </div>
                   </div>
@@ -701,11 +719,14 @@ export default function BerandaPage() {
 
                 <div className="flex items-baseline justify-between gap-2">
                   <p className="font-mono text-mono-md tabular-nums text-on-surface lg:text-mono-lg">
-                    {formatRupiah(priorityGoal.currentAmount)}
+                    {maskCurrencyText(
+                      formatRupiah(priorityGoal.currentAmount),
+                      hideBalances
+                    )}
                   </p>
                   <p className="text-label-sm tabular-nums text-on-surface-variant">
                     {goalRemainingAmount > 0
-                      ? `Kurang ${formatRupiah(goalRemainingAmount)}`
+                      ? `Kurang ${maskCurrencyText(formatRupiah(goalRemainingAmount), hideBalances)}`
                       : 'Target tercapai!'}
                   </p>
                 </div>

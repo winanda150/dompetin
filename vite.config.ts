@@ -10,10 +10,36 @@ export default defineConfig({
     target: 'es2022',
     rollupOptions: {
       output: {
-        manualChunks: {
-          'firebase-auth': ['firebase/app', 'firebase/auth'],
-          'firebase-firestore': ['firebase/firestore'],
-          vendor: ['react', 'react-dom'],
+        manualChunks(id) {
+          const normalized = id.replace(/\\/g, '/');
+          if (!normalized.includes('/node_modules/')) {
+            return undefined;
+          }
+          if (
+            normalized.includes('/node_modules/react/') ||
+            normalized.includes('/node_modules/react-dom/') ||
+            normalized.includes('/node_modules/scheduler/')
+          ) {
+            return 'vendor';
+          }
+          if (
+            normalized.includes('/node_modules/firebase/firestore') ||
+            normalized.includes('/node_modules/@firebase/firestore')
+          ) {
+            return 'firebase-firestore';
+          }
+          if (
+            normalized.includes('/node_modules/firebase/app') ||
+            normalized.includes('/node_modules/firebase/auth') ||
+            normalized.includes('/node_modules/@firebase/app') ||
+            normalized.includes('/node_modules/@firebase/auth') ||
+            normalized.includes('/node_modules/@firebase/util') ||
+            normalized.includes('/node_modules/@firebase/component') ||
+            normalized.includes('/node_modules/@firebase/logger')
+          ) {
+            return 'firebase-auth';
+          }
+          return undefined;
         },
       },
     },

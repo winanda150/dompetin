@@ -31,8 +31,8 @@ if (isFirebaseConfigured) {
   try {
     auth = initializeAuth(app, {
       persistence: [
-        indexedDBLocalPersistence,
         browserLocalPersistence,
+        indexedDBLocalPersistence,
         browserSessionPersistence,
       ],
     });
