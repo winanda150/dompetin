@@ -1,5 +1,5 @@
 ---
-name: "Dompetin — Crisp Emerald"
+name: "Dompetin - Crisp Emerald"
 description: "Sistem desain modern, bersih, dan ramah untuk aplikasi pencatatan keuangan pribadi Dompetin di perangkat mobile, tablet, desktop, serta output ekspor PDF dan Excel."
 ---
 

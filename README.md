@@ -167,9 +167,9 @@ Antarmuka Dompetin dirancang mengikuti sistem desain **Crisp Emerald** yang meno
 
 ### 🔤 Tipografi
 
-- **Display (`font-display`):** `Plus Jakarta Sans` — Judul halaman, sapaan, dan angka saldo utama (`tabular-nums`).
-- **Body & UI (`font-sans`):** `Instrument Sans` — Teks paragraf, label formulir, dan deskripsi komponen.
-- **Monospace (`font-mono`):** `Spline Sans Mono` — Nominal rupiah, kode tabel, dan metadata waktu agar sejajar presisi.
+- **Display (`font-display`):** `Plus Jakarta Sans` - Judul halaman, sapaan, dan angka saldo utama (`tabular-nums`).
+- **Body & UI (`font-sans`):** `Instrument Sans` - Teks paragraf, label formulir, dan deskripsi komponen.
+- **Monospace (`font-mono`):** `Spline Sans Mono` - Nominal rupiah, kode tabel, dan metadata waktu agar sejajar presisi.
 
 ---
 
@@ -193,6 +193,7 @@ Antarmuka Dompetin dirancang mengikuti sistem desain **Crisp Emerald** yang meno
 ```text
 dompetin/
 │
+├── 📁 .github/                            # Template Issues, Dependabot, & workflow CI GitHub Actions
 ├── 📁 public/
 │   └── 🎨 favicon.svg                     # Logo resmi Dompetin (UI, tab browser, PDF, & Excel)
 │
@@ -221,9 +222,13 @@ dompetin/
 │   ├── 🛠️ utils/                          # formatCurrency, dateGrouping, exportRecap, & unit tests
 │   └── 🧪 __tests__/                      # Integration tests alur 7 halaman SPA
 │
+├── 📋 CHANGELOG.md                        # Catatan perubahan fitur & pembaruan tiap rilis
+├── 🤝 CODE_OF_CONDUCT.md                  # Standar etika interaksi komunitas di repositori
 ├── 🔒 .env* / .vscode/                    # (Lokal - diabaikan .gitignore) Variabel lingkungan & pengaturan editor
 ├── 🔥 firebase.json / firestore.rules     # (Lokal - diabaikan .gitignore) Konfigurasi & aturan Firestore
+├── 📜 LICENSE.md                          # Pemberitahuan hak cipta resmi (All Rights Reserved)
 ├── 📦 package.json                        # Manifest dependensi & metadata ("private": true)
+├── 🔐 SECURITY.md                         # Kebijakan pelaporan celah keamanan secara privat
 ├── 🎨 tailwind.config.js                  # Konfigurasi token tema Crisp Emerald
 ├── 🛡️ vercel.json                         # Konfigurasi SPA rewrite & HTTP security headers
 ├── ⚙️ vite.config.ts                      # Konfigurasi build Vite & pemisahan chunk
@@ -255,6 +260,14 @@ Repositori ini dirancang agar aman ditampilkan sebagai kode sumber publik sekali
 | [Sistem Desain (`docs/DESIGN-SYSTEM.md`)](docs/DESIGN-SYSTEM.md) | Spesifikasi token warna, tipografi, spasi, animasi, dan aturan cetak                   |
 | [Basis Data (`docs/DATABASE.md`)](docs/DATABASE.md)              | Skema Cloud Firestore, operasi atomik `runTransaction`, indeks, & aturan keamanan      |
 | [Arsitektur (`docs/ARCHITECTURE.md`)](docs/ARCHITECTURE.md)      | Arsitektur sistem, struktur direktori, lapisan _export engine_, & konfigurasi produksi |
+
+---
+
+## 📜 Status Repositori Publik & Hak Cipta
+
+- **Layanan Web Resmi:** Aplikasi **Dompetin** dipublikasikan secara resmi untuk pengguna umum di **[https://dompetinn.vercel.app/](https://dompetinn.vercel.app/)**.
+- **Transparansi Kode & Hak Cipta (`All Rights Reserved`):** Repositori ini dibuka ke publik sebagai bentuk transparansi teknis dan etalase karya resmi pengembang (**I Wayan Winanda / WinandaDev**). Kode sumber disediakan untuk dilihat dan dipelajari, **bukan** untuk didistribusikan ulang, di-rebrand, atau di-hosting ulang sebagai layanan publik tiruan tanpa izin tertulis dari pemilik hak cipta. Lihat rincian di [LICENSE.md](LICENSE.md).
+- **Tata Kelola, Rilis & Keamanan:** Pengguna dapat melaporkan kendala non-keamanan melalui tab **Issues** dengan mengikuti [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), memantau pembaruan di [CHANGELOG.md](CHANGELOG.md), serta melaporkan temuan celah keamanan secara privat sesuai panduan di [SECURITY.md](SECURITY.md).
 
 ---
 

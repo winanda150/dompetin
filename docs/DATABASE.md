@@ -1,4 +1,4 @@
-# Database Schema — Dompetin (Cloud Firestore)
+# Database Schema - Dompetin (Cloud Firestore)
 
 > **Strategi Penyimpanan:** Skema Cloud Firestore untuk **Dompetin** berbasis dokumen dengan isolasi ketat per pengguna (`users/{uid}/...`), sinkronisasi *real-time* (`onSnapshot`), konsistensi saldo atomik (`runTransaction`), serta *offline persistence* multi-tab (`persistentLocalCache` + `persistentMultipleTabManager`).
 
@@ -143,8 +143,8 @@ Seluruh mutasi yang menyentuh lebih dari satu dokumen dijalankan secara atomik:
 
 ## 4. Indeks Komposit (`firestore.indexes.json`)
 
-1. **`transactions` (`monthKey ASC, occurredAt DESC`)** — digunakan oleh *Riwayat Transaksi* (`subscribeFirstTransactionsPage` & `fetchNextTransactionsPage` dengan `limit(10)` + `startAfter`).
-2. **`transactions` (`walletId ASC, occurredAt DESC`)** — digunakan oleh modal *Lihat mutasi* per dompet (`subscribeWalletMutations`, `limit(15)`).
+1. **`transactions` (`monthKey ASC, occurredAt DESC`)**: digunakan oleh *Riwayat Transaksi* (`subscribeFirstTransactionsPage` & `fetchNextTransactionsPage` dengan `limit(10)` + `startAfter`).
+2. **`transactions` (`walletId ASC, occurredAt DESC`)**: digunakan oleh modal *Lihat mutasi* per dompet (`subscribeWalletMutations`, `limit(15)`).
 
 ---
 

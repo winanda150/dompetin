@@ -1,4 +1,4 @@
-# Product Requirements Document (PRD) — Dompetin
+# Product Requirements Document (PRD) - Dompetin
 
 > **Ringkasan Eksekutif:** Aplikasi web pengelolaan keuangan pribadi (*Client-Side SPA Dashboard*) *real-time* berbahasa Indonesia yang memangkas waktu pencatatan transaksi harian menjadi **di bawah 5 detik**, menyatukan saldo lintas rekening bank, e-wallet, dan uang tunai, mengendalikan batas anggaran bulanan, memantau target tabungan, serta menyediakan ekspor rekap **PDF** dan **Excel (`.xlsx`)** di Mobile, Tablet, dan Desktop.
 

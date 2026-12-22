@@ -42,6 +42,9 @@ pnpm-debug.log*
 .stitch/
 *.stitch
 
+# Local GitHub release drafts
+releases/
+
 # Editor & OS
 .vscode/
 .idea/

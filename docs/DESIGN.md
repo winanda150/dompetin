@@ -1,6 +1,6 @@
-# Design System Documentation — Dompetin
+# Design System Documentation - Dompetin
 
-> **Tema Visual:** *Crisp Emerald* — Sistem desain untuk **Dompetin** (*Web Application Dashboard* pengelolaan keuangan pribadi) yang minimalis, hangat, tenang, dan konsisten mulai dari tampilan Mobile, Tablet, Desktop, hingga dokumen hasil ekspor **PDF** dan **Excel (`.xlsx`)**.
+> **Tema Visual:** *Crisp Emerald*, sistem desain untuk **Dompetin** (*Web Application Dashboard* pengelolaan keuangan pribadi) yang minimalis, hangat, tenang, dan konsisten mulai dari tampilan Mobile, Tablet, Desktop, hingga dokumen hasil ekspor **PDF** dan **Excel (`.xlsx`)**.
 
 | Token Sistem | Nilai Standar |
 | :--- | :--- |
@@ -25,7 +25,7 @@
 
 Token warna didefinisikan menggunakan CSS custom properties RGB di `src/index.css` dan diakses melalui kelas semantik Tailwind (`bg-primary`, `text-on-surface`, `bg-surface-container-lowest`, dst.).
 
-### Mode Terang (*Light Mode — Default*)
+### Mode Terang (*Light Mode / Default*)
 | Peran | Kelas Tailwind Semantik | Kode Hex | Penggunaan |
 | :--- | :--- | :--- | :--- |
 | **Primary** | `bg-primary` / `text-primary` | `#005F49` | Tombol utama, kartu hero saldo, pemasukan, tab aktif, header tabel ekspor |
@@ -78,7 +78,7 @@ Token warna didefinisikan menggunakan CSS custom properties RGB di `src/index.cs
 2. **Card:** *Hero Primary Card* (Total Saldo Bersih dengan toggle privasi khusus box hero), *Elevated Summary Card*, *Action Card* (Target Tabungan & Dompet), *Empty State Card* (Dompet Kosong & Tren Arus Kas Kosong), dan *Form/Summary Card* (`Ringkasan Transaksi` di Catat Transaksi).
 3. **Chip:** *Filter Chip* (*Semua*, *Pengeluaran*, *Pemasukan*), *Period Chip* (*Des 2026*, *Nov 2026*, *Okt 2026*), *Trend Range Toggle* (*3 Bulan* / *6 Bulan*), dan *Quick Nominal Chip* (`+10rb`..`+100rb`).
 4. **List (`TransactionRow`):** Baris transaksi kronologis dengan ikon kategori, dompet/tujuan transfer, jam, serta nominal rata kanan (`tabular-nums`).
-5. **Modal & Sheet (`ModalDialog`):** Menggunakan elemen HTML `<dialog>` native dengan `overscroll-behavior: contain` dan backdrop blur—tampil sebagai *Bottom Sheet* penuh (`max-sm:max-w-full`) di Mobile dan dialog terpusat di Tablet/Desktop.
+5. **Modal & Sheet (`ModalDialog`):** Menggunakan elemen HTML `<dialog>` native dengan `overscroll-behavior: contain` dan backdrop blur, tampil sebagai *Bottom Sheet* penuh (`max-sm:max-w-full`) di Mobile dan dialog terpusat di Tablet/Desktop.
 6. **Template Ekspor PDF (`PrintableRecapReport`) & Excel (`exportRecap.ts`):**
    - **PDF:** A4 portrait tanpa margin browser (`@page { margin: 0 }`), aksen atas `#005F49`, kop berlogo + badge `REKAP RESMI`, kotak metadata kanan berzona waktu (`WIB`/`WITA`/`WIT`), 3 kartu ringkasan arus kas, grid arus per dompet, tabel 6 kolom bergaris pemisah vertikal dengan header rata tengah `font-bold`, subtotal, dan *footer* penuh di bawah halaman (`Dompetin - Pengelolaan Keuangan Pribadi` | `Halaman 1 dari 1`).
    - **Excel (`.xlsx`):** Workbook 3 sheet (`Transaksi`, `Ringkasan Kategori`, `Saldo Dompet`) dengan ikon `favicon.svg` di `A1`, AutoFilter di baris header, padding teks `indent: 1`, warna sel semantik, dan formula aktif (`SUMIF`, `SUM`, `=C-D`, `=D/C`).

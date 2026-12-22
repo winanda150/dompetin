@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Aplikasi Web Resmi Dompetin
+    url: https://dompetinn.vercel.app/
+    about: Akses langsung aplikasi web resmi Dompetin.
+  - name: Laporkan Celah Keamanan (Privat)
+    url: https://github.com/winanda150/dompetin/security/advisories/new
+    about: Jangan laporkan bug keamanan di Issues publik. Gunakan pelaporan privat ini.

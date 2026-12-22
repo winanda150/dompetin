@@ -1,4 +1,4 @@
-# User Flow Documentation — Dompetin
+# User Flow Documentation - Dompetin
 
 > **Tujuan Dokumen:** Memetakan perjalanan pengguna (*user journey*), arsitektur navigasi SPA di root `/`, alur tugas inti termasuk ekspor **PDF & Excel (`.xlsx`)**, serta penanganan kondisi khusus (*edge cases*) pada **Dompetin**.
 
@@ -25,7 +25,7 @@ Seluruh halaman berjalan pada satu URL root `/` (*Single Page Application*) tanp
 
 ---
 
-## 2. Alur 1 — Autentikasi Terpadu (Masuk, Daftar & Lupa Kata Sandi)
+## 2. Alur 1: Autentikasi Terpadu (Masuk, Daftar & Lupa Kata Sandi)
 
 ```text
 [Pengguna Buka Dompetin (/)]
@@ -55,7 +55,7 @@ Seluruh halaman berjalan pada satu URL root `/` (*Single Page Application*) tanp
 
 ---
 
-## 3. Alur 2 — Beranda & Privasi Saldo
+## 3. Alur 2: Beranda & Privasi Saldo
 
 1. Pengguna masuk ke **Beranda** dan melihat sapaan waktu dengan **nama lengkap** (`Selamat malam, <Nama Lengkap>`) di mobile/tablet serta ringkasan **Total Saldo Bersih**, **Pemasukan**, **Pengeluaran**, **Dompet**, **Transaksi Terbaru**, **Batas Belanja Bulanan**, dan **Target Tabungan**.
 2. **Toggle Privasi (Ikon Mata):** Mengklik tombol ikon mata hanya menyembunyikan/menampilkan nominal di dalam **box Total Saldo Bersih** (disimpan di `localStorage` dengan key `dompetin_hide_balances`), sementara kartu Pemasukan, Pengeluaran, Dompet, Transaksi Terbaru, Batas Belanja, dan Target Tabungan tetap terlihat normal.
@@ -63,7 +63,7 @@ Seluruh halaman berjalan pada satu URL root `/` (*Single Page Application*) tanp
 
 ---
 
-## 4. Alur 3 — Catat Transaksi Cepat (*Target: < 5 Detik*)
+## 4. Alur 3: Catat Transaksi Cepat (*Target: < 5 Detik*)
 
 ```text
 [Klik "Catat transaksi"] ──► [Halaman Fokus Catat Transaksi]
@@ -91,7 +91,7 @@ Seluruh halaman berjalan pada satu URL root `/` (*Single Page Application*) tanp
 
 ---
 
-## 5. Alur 4 — Riwayat Transaksi, Koreksi Data & Ekspor Rekap (PDF / Excel)
+## 5. Alur 4: Riwayat Transaksi, Koreksi Data & Ekspor Rekap (PDF / Excel)
 
 1. Pengguna membuka **Riwayat Transaksi** yang memuat **10 transaksi terbaru** pada bulan aktif secara *real-time*, dikelompokkan berdasarkan tanggal (*Hari ini*, *Kemarin*, *tanggal*). Jika masih ada data lama, tombol **Muat lebih banyak** mengambil 10 transaksi berikutnya lewat *cursor* `startAfter`.
 2. **Pencarian & Filter:** Pengguna dapat mencari berdasarkan catatan/kategori/dompet, memfilter berdasarkan jenis (**Semua**, **Pengeluaran**, **Pemasukan**), serta memfilter berdasarkan **Dompet** tertentu.
@@ -103,10 +103,10 @@ Seluruh halaman berjalan pada satu URL root `/` (*Single Page Application*) tanp
 
 ---
 
-## 6. Alur 5 — Laporan & Evaluasi Anggaran
+## 6. Alur 5: Laporan & Evaluasi Anggaran
 
 1. Pengguna membuka **Laporan & Anggaran** yang berlangganan 6 bulan anggaran secara paralel di `monthlyBudgets`.
-2. Memilih chip periode 3 bulan terakhir (**Des 2026**, **Nov 2026**, **Okt 2026**) — tampilan berpindah instan **tanpa kedipan** (*zero-flicker*).
+2. Memilih chip periode 3 bulan terakhir (**Des 2026**, **Nov 2026**, **Okt 2026**) sehingga tampilan berpindah instan **tanpa kedipan** (*zero-flicker*).
 3. Melihat kartu **Selisih Arus Kas**, **Total Anggaran**, serta grafik **Tren Arus Kas** dengan pilihan rentang **3 Bulan** atau **6 Bulan**:
    - Jika pengguna baru belum memiliki transaksi pada rentang terpilih, grafik menampilkan *Empty State* yang jelas (*Belum ada data tren arus kas*) beserta ajakan mencatat transaksi.
 4. Memantau **Anggaran Per Kategori** (`Makanan`, `Belanja`, `Transport`, `Minuman`, `Tagihan`, `Lainnya`):
@@ -117,7 +117,7 @@ Seluruh halaman berjalan pada satu URL root `/` (*Single Page Application*) tanp
 
 ---
 
-## 7. Alur 6 — Dompet, Mutasi, Pindah Saldo & Target Tabungan
+## 7. Alur 6: Dompet, Mutasi, Pindah Saldo & Target Tabungan
 
 ### Dompet & Rekening
 1. **Kondisi Kosong (Pengguna Baru):** Jika `0 Dompet` (`Rp 0`), sistem menampilkan kartu *Empty State* dengan tombol **Tambah dompet pertama** dan menonaktifkan tombol **Pindah saldo**.

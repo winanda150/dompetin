@@ -1,4 +1,4 @@
-# UX Research & Arsitektur Informasi — Dompetin
+# UX Research & Arsitektur Informasi - Dompetin
 
 ## 1. Latar Belakang & Tujuan Produk
 Banyak pengguna di Indonesia enggan mencatat keuangan pribadi secara rutin karena aplikasi yang tersedia terasa seperti *spreadsheet* akuntansi yang padat, penuh istilah teknis, dan membutuhkan terlalu banyak langkah untuk mencatat pengeluaran harian kecil (seperti makan siang atau kopi).
@@ -12,7 +12,7 @@ Banyak pengguna di Indonesia enggan mencatat keuangan pribadi secara rutin karen
 
 ## 2. User Persona
 
-### Persona 1 — Pekerja Muda
+### Persona 1: Pekerja Muda
 **Nama:** Raka Pratama  
 **Usia:** 25 tahun  
 **Pekerjaan:** Staf Pemasaran Digital (Karyawan Swasta)  
@@ -25,7 +25,7 @@ Banyak pengguna di Indonesia enggan mencatat keuangan pribadi secara rutin karen
   3. **Privasi di ruang publik:** Ingin menyembunyikan angka total saldo bersih saat membuka aplikasi di tempat umum tanpa mengaburkan informasi lain.
 - **Goals:** Catat cepat lewat *quick amount chips* (`+10rb`–`+100rb`), pantau total saldo bersih dalam satu lirikan, kontrol batas belanja, dan ekspor laporan bulanan rapi.
 
-### Persona 2 — Mahasiswa / Usia 18+ (Belum Bekerja)
+### Persona 2: Mahasiswa / Usia 18+ (Belum Bekerja)
 **Nama:** Nadia Putri  
 **Usia:** 18 tahun  
 **Status:** Mahasiswa Baru (Tinggal di Kost, Belum Bekerja)  
@@ -138,10 +138,10 @@ Mahasiswa (usia 18+) maupun pekerja muda yang menggunakan banyak rekening bank, 
 - **Retensi Pencatatan:** Pengguna aktif mencatat minimal 3 transaksi per minggu di bulan pertama.
 
 ### Skenario Uji Pengguna (*Usability Testing*)
-1. **Skenario 1 — Masuk, Privasi & Eksplorasi Beranda:** Masuk dengan akun, cek total saldo bersih dan sisa anggaran, lalu coba sembunyikan saldo dengan ikon mata.
-2. **Skenario 2 — Catat Pengeluaran Cepat:** Catat pengeluaran makan siang Rp 45.000 menggunakan GoPay lewat chip nominal cepat dan cek *Ringkasan Transaksi* sebelum menyimpan.
-3. **Skenario 3 — Filter Riwayat & Ekspor Rekap:** Cari transaksi tertentu, filter *Pengeluaran*, lalu unduh rekap **PDF** dan **Excel (`.xlsx`)**.
-4. **Skenario 4 — Evaluasi Anggaran & Setor Tabungan:** Bandingkan arus kas antarbulan di *Laporan & Anggaran*, cek kategori yang mendekati batas, lalu tambahkan setoran ke *Dana Darurat*.
+1. **Skenario 1 (Masuk, Privasi & Eksplorasi Beranda):** Masuk dengan akun, cek total saldo bersih dan sisa anggaran, lalu coba sembunyikan saldo dengan ikon mata.
+2. **Skenario 2 (Catat Pengeluaran Cepat):** Catat pengeluaran makan siang Rp 45.000 menggunakan GoPay lewat chip nominal cepat dan cek *Ringkasan Transaksi* sebelum menyimpan.
+3. **Skenario 3 (Filter Riwayat & Ekspor Rekap):** Cari transaksi tertentu, filter *Pengeluaran*, lalu unduh rekap **PDF** dan **Excel (`.xlsx`)**.
+4. **Skenario 4 (Evaluasi Anggaran & Setor Tabungan):** Bandingkan arus kas antarbulan di *Laporan & Anggaran*, cek kategori yang mendekati batas, lalu tambahkan setoran ke *Dana Darurat*.
 
 ---
 

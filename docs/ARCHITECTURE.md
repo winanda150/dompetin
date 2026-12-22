@@ -1,4 +1,4 @@
-# System Architecture — Dompetin
+# System Architecture - Dompetin
 
 > **Arsitektur Inti:** **Aplikasi Web Pengelolaan Keuangan Pribadi** (*Client-Side Single Page Application* di root `/`) berbasis **React 19 + TypeScript + Vite + Tailwind CSS** yang terhubung langsung ke **Firebase Authentication** dan **Cloud Firestore** dengan sinkronisasi *real-time* (`onSnapshot`), operasi saldo atomik (`runTransaction`), dukungan *offline-first* (`persistentLocalCache`), serta ekspor laporan **PDF** dan **Excel (`.xlsx`)** di sisi klien.
 
@@ -32,12 +32,12 @@
                                      ▼
 ┌──────────────────────────────────────────────────────────────────────────┐
 │              State, Navigation & Real-Time Sync Layer                    │
-│  • AuthContext       — Auth Guard (onAuthStateChanged) & session control │
-│  • FinanceContext    — Real-time wallets, recent tx, budgets, goals,     │
+│  • AuthContext       - Auth Guard (onAuthStateChanged) & session control │
+│  • FinanceContext    - Real-time wallets, recent tx, budgets, goals,     │
 │                        offline banner, & toast queue                     │
-│  • NavigationContext — Single-URL SPA state di root `/` + pageParams     │
-│  • Schema Validators — Normalisasi & sanitasi dokumen Firestore          │
-│  • Local Cache       — persistentLocalCache + persistentMultipleTabMgr   │
+│  • NavigationContext - Single-URL SPA state di root `/` + pageParams     │
+│  • Schema Validators - Normalisasi & sanitasi dokumen Firestore          │
+│  • Local Cache       - persistentLocalCache + persistentMultipleTabMgr   │
 └───────────────────┬────────────────────────────────────┬─────────────────┘
                     │                                    │
                     ▼                                    ▼
