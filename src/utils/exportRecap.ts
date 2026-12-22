@@ -62,6 +62,23 @@ const WALLET_SHEET_COLUMNS: NonNullable<SheetOptions<unknown>['columns']> = [
 
 const IDR_NUMBER_FORMAT = '#,##0;-#,##0;0';
 
+const FORMULA_INJECTION_TRIGGER = /^[\t\r\n ]*[=+\-@]|^[\t\r]/;
+
+/**
+ * Menetralisasi potensi CSV / Spreadsheet Formula Injection (OWASP ASVS V5.3.9)
+ * pada nilai teks yang berasal dari input pengguna dengan menambahkan prefiks
+ * tanda kutip tunggal (') apabila diawali karakter pemicu formula (=, +, -, @, Tab, CR).
+ */
+export function sanitizeSpreadsheetText(value: string): string {
+  if (!value) {
+    return '';
+  }
+  if (FORMULA_INJECTION_TRIGGER.test(value)) {
+    return `'${value}`;
+  }
+  return value;
+}
+
 function getTransactionTypeLabel(type: Transaction['type']): string {
   if (type === 'income') return 'Pemasukan';
   if (type === 'expense') return 'Pengeluaran';
@@ -260,7 +277,7 @@ function buildTransactionsSheet(
       height: 28,
     },
     {
-      value: ownerLabel,
+      value: sanitizeSpreadsheetText(ownerLabel),
       type: String,
       columnSpan: 2,
       fontWeight: 'bold',
@@ -278,7 +295,7 @@ function buildTransactionsSheet(
 
   const row2: Row = [
     {
-      value: periodLine,
+      value: sanitizeSpreadsheetText(periodLine),
       type: String,
       columnSpan: 4,
       fontSize: 10,
@@ -423,7 +440,7 @@ function buildTransactionsSheet(
           },
           {
             ...cellBase,
-            value: tx.note?.trim() || tx.category,
+            value: sanitizeSpreadsheetText(tx.note?.trim() || tx.category),
             type: String,
             fontWeight: 'bold',
             indent: 1,
@@ -431,14 +448,14 @@ function buildTransactionsSheet(
           },
           {
             ...cellBase,
-            value: tx.category,
+            value: sanitizeSpreadsheetText(tx.category),
             type: String,
             indent: 1,
             textColor: '#181D1A',
           },
           {
             ...cellBase,
-            value: getWalletDisplay(tx, walletsMap),
+            value: sanitizeSpreadsheetText(getWalletDisplay(tx, walletsMap)),
             type: String,
             indent: 1,
             textColor: '#181D1A',
@@ -735,7 +752,7 @@ function buildCategorySummarySheet(
     rows.push([
       {
         ...baseCell,
-        value: cat,
+        value: sanitizeSpreadsheetText(cat),
         type: String,
         fontWeight: 'bold',
         indent: 1,
@@ -816,7 +833,7 @@ function buildCategorySummarySheet(
     rows.push([
       {
         ...baseCell,
-        value: catName,
+        value: sanitizeSpreadsheetText(catName),
         type: String,
         fontWeight: 'bold',
         indent: 1,
@@ -971,7 +988,7 @@ function buildWalletsSheet(
         return [
           {
             ...cellBase,
-            value: w.name,
+            value: sanitizeSpreadsheetText(w.name),
             type: String,
             fontWeight: 'bold',
             indent: 1,
@@ -1003,7 +1020,7 @@ function buildWalletsSheet(
           },
           {
             ...cellBase,
-            value: statusParts.join(' • '),
+            value: sanitizeSpreadsheetText(statusParts.join(' • ')),
             type: String,
             indent: 1,
             textColor: w.isActive ? '#005F49' : '#6E7A74',

@@ -17,6 +17,13 @@ import {
 import { auth, isFirebaseConfigured } from '../config/firebaseAuth';
 import type { UserProfile } from '../types/finance';
 
+const MAX_DISPLAY_NAME_LENGTH = 120;
+let pendingExplicitAuthCount = 0;
+
+export function isExplicitAuthFlowInProgress(): boolean {
+  return pendingExplicitAuthCount > 0;
+}
+
 function requireFirebaseAuthOnly() {
   if (!isFirebaseConfigured || !auth) {
     throw new Error(
@@ -72,8 +79,10 @@ export function mapFirebaseAuthError(err: unknown): string {
         return 'Domain ini belum terdaftar di Authorized Domains pada Firebase Authentication.';
       case 'auth/network-request-failed':
         return 'Koneksi jaringan terputus. Periksa internet Anda lalu coba kembali.';
+      case 'permission-denied':
+        return 'Akses ditolak oleh kebijakan keamanan data.';
       default:
-        break;
+        return 'Terjadi kendala saat memproses autentikasi. Silakan coba lagi.';
     }
   }
   if (err instanceof Error && err.message) {
@@ -88,6 +97,7 @@ export async function loginWithEmail(
   rememberSession = true
 ): Promise<UserProfile> {
   const firebaseAuth = requireFirebaseAuthOnly();
+  pendingExplicitAuthCount += 1;
   try {
     await setPersistence(
       firebaseAuth,
@@ -103,6 +113,8 @@ export async function loginWithEmail(
     });
   } catch (err) {
     throw new Error(mapFirebaseAuthError(err));
+  } finally {
+    pendingExplicitAuthCount = Math.max(0, pendingExplicitAuthCount - 1);
   }
 }
 
@@ -117,8 +129,15 @@ export async function registerWithEmail(params: {
   if (!cleanName) {
     throw new Error('Nama lengkap wajib diisi untuk membuat akun.');
   }
+  if (cleanName.length > MAX_DISPLAY_NAME_LENGTH) {
+    throw new Error(
+      `Nama lengkap maksimal ${MAX_DISPLAY_NAME_LENGTH} karakter.`
+    );
+  }
 
+  pendingExplicitAuthCount += 1;
   try {
+    await setPersistence(firebaseAuth, browserLocalPersistence);
     const credential = await createUserWithEmailAndPassword(
       firebaseAuth,
       params.email.trim(),
@@ -131,12 +150,16 @@ export async function registerWithEmail(params: {
     });
   } catch (err) {
     throw new Error(mapFirebaseAuthError(err));
+  } finally {
+    pendingExplicitAuthCount = Math.max(0, pendingExplicitAuthCount - 1);
   }
 }
 
 export async function loginWithGoogle(): Promise<UserProfile | null> {
   const firebaseAuth = requireFirebaseAuthOnly();
+  pendingExplicitAuthCount += 1;
   try {
+    await setPersistence(firebaseAuth, browserLocalPersistence);
     const provider = new GoogleAuthProvider();
     provider.setCustomParameters({ prompt: 'select_account' });
     const result = await signInWithPopup(
@@ -158,6 +181,8 @@ export async function loginWithGoogle(): Promise<UserProfile | null> {
       }
     }
     throw new Error(mapFirebaseAuthError(err));
+  } finally {
+    pendingExplicitAuthCount = Math.max(0, pendingExplicitAuthCount - 1);
   }
 }
 
@@ -178,4 +203,6 @@ export async function logoutFirebaseUser(): Promise<void> {
   if (auth) {
     await signOut(auth);
   }
+  const { clearFirestoreLocalCache } = await import('../config/firebase');
+  await clearFirestoreLocalCache();
 }

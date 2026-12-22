@@ -35,11 +35,17 @@ export function subscribeMonthlyBudget(
   );
 }
 
+const MAX_BUDGET_LIMIT = 1_000_000_000_000;
+const MONTH_KEY_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
+
 export async function saveMonthlyBudgetLimits(
   uid: string,
   monthKey: string,
   limits: Partial<Record<ExpenseCategory, number | null>>
 ): Promise<void> {
+  if (!MONTH_KEY_PATTERN.test(monthKey)) {
+    throw new Error('Format periode bulan anggaran tidak valid.');
+  }
   if (!db) {
     throw new Error('Koneksi Cloud Firestore belum tersedia.');
   }
@@ -65,7 +71,7 @@ export async function saveMonthlyBudgetLimits(
       const incoming = limits[cat];
       const resolvedLimit =
         typeof incoming === 'number' && Number.isFinite(incoming)
-          ? Math.max(0, Math.round(incoming))
+          ? Math.min(MAX_BUDGET_LIMIT, Math.max(0, Math.round(incoming)))
           : nextCategories[cat].limit;
 
       nextCategories[cat] = {
@@ -75,6 +81,12 @@ export async function saveMonthlyBudgetLimits(
       if (typeof resolvedLimit === 'number') {
         totalLimit += resolvedLimit;
       }
+    }
+
+    if (totalLimit > MAX_BUDGET_LIMIT) {
+      throw new Error(
+        'Total gabungan batas anggaran bulanan tidak boleh melebihi Rp 1.000.000.000.000.'
+      );
     }
 
     tx.set(budgetRef, {

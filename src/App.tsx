@@ -19,7 +19,7 @@ function AuthGate() {
 
   return (
     <Suspense fallback={null}>
-      <AuthenticatedWorkspace />
+      <AuthenticatedWorkspace key={user.uid} />
     </Suspense>
   );
 }

@@ -22,6 +22,7 @@ import {
   normalizeTransaction,
   normalizeWallet,
 } from '../../services/schemaValidators';
+import { sanitizeSpreadsheetText } from '../exportRecap';
 import type { Transaction } from '../../types/finance';
 
 describe('formatCurrency & aturan kalkulasi bisnis', () => {
@@ -226,5 +227,32 @@ describe('schemaValidators normalisasi dokumen Firestore', () => {
     expect(goal.title).toBe('Dana Darurat');
     expect(goal.targetAmount).toBe(25000000);
     expect(goal.currentAmount).toBe(17000000);
+  });
+});
+
+describe('sanitizeSpreadsheetText proteksi Formula Injection ekspor Excel', () => {
+  it('menambahkan prefiks tanda kutip tunggal pada karakter pemicu formula (=, +, -, @, Tab, CR)', () => {
+    expect(sanitizeSpreadsheetText('=SUM(A1:A5)')).toBe("'=SUM(A1:A5)");
+    expect(sanitizeSpreadsheetText('+123456')).toBe("'+123456");
+    expect(sanitizeSpreadsheetText('-50000')).toBe("'-50000");
+    expect(sanitizeSpreadsheetText('@SUM(1,1)')).toBe("'@SUM(1,1)");
+    expect(sanitizeSpreadsheetText('  =HYPERLINK("https://example.com")')).toBe(
+      "'  =HYPERLINK(\"https://example.com\")"
+    );
+    expect(sanitizeSpreadsheetText('\t=1+1')).toBe("'\t=1+1");
+    expect(sanitizeSpreadsheetText('\r@A1')).toBe("'\r@A1");
+  });
+
+  it('mempertahankan teks catatan keuangan normal tanpa perubahan', () => {
+    expect(sanitizeSpreadsheetText('Makan siang nasi padang')).toBe(
+      'Makan siang nasi padang'
+    );
+    expect(sanitizeSpreadsheetText('Aktif • @MASK_QA01')).toBe(
+      'Aktif • @MASK_QA01'
+    );
+    expect(sanitizeSpreadsheetText('Bank BCA -> GoPay')).toBe(
+      'Bank BCA -> GoPay'
+    );
+    expect(sanitizeSpreadsheetText('')).toBe('');
   });
 });

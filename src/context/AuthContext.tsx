@@ -167,6 +167,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
 
           syncSavedAuthHintFromStorage();
+          // Bila alur login/registrasi eksplisit sedang berjalan, biarkan handler
+          // eksplisit menyelesaikan updateProfile & ensureUserInitialized tanpa race.
+          if (svc.isExplicitAuthFlowInProgress()) {
+            return;
+          }
+
           try {
             const profile = await svc.ensureUserInitialized(firebaseUser, {
               createDefaultWallet: false,
@@ -178,10 +184,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             if (!cancelled) {
               setUser({
                 uid: firebaseUser.uid,
-                displayName:
+                displayName: (
                   firebaseUser.displayName ||
                   firebaseUser.email?.split('@')[0] ||
-                  'Pengguna Dompetin',
+                  'Pengguna Dompetin'
+                ).slice(0, 120),
                 email: firebaseUser.email || '',
                 currency: 'IDR',
                 authProvider:
@@ -228,6 +235,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const profile = await svc.loginWithEmail(email, password, rememberSession);
       writeSavedAuthHint(rememberSession);
       setUser(profile);
+      setLoading(false);
     },
     []
   );
@@ -243,6 +251,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const profile = await svc.registerWithEmail(params);
       writeSavedAuthHint(true);
       setUser(profile);
+      setLoading(false);
     },
     []
   );
@@ -253,6 +262,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (profile) {
       writeSavedAuthHint(true);
       setUser(profile);
+      setLoading(false);
     }
   }, []);
 
@@ -263,9 +273,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOutUser = useCallback(async () => {
     clearSavedAuthHint();
+    setUser(null);
+    // Tunggu siklus unmount AuthenticatedWorkspace agar seluruh listener
+    // Firestore dilepas sebelum instance dihentikan & cache IndexedDB dihapus.
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 0);
+    });
     const svc = await loadAuthService();
     await svc.logoutFirebaseUser();
-    setUser(null);
   }, []);
 
   const value = useMemo<AuthContextValue>(

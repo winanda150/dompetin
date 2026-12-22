@@ -133,6 +133,10 @@ export default function MasukDaftarPage() {
       setErrorMsg('Masukkan nama lengkap Anda terlebih dulu.');
       return;
     }
+    if (displayName.trim().length > 120) {
+      setErrorMsg('Nama lengkap maksimal terdiri dari 120 karakter.');
+      return;
+    }
     if (!email.trim()) {
       setErrorMsg('Masukkan alamat email aktif Anda.');
       return;
@@ -493,6 +497,7 @@ export default function MasukDaftarPage() {
                         name="fullname"
                         type="text"
                         required
+                        maxLength={120}
                         autoComplete="name"
                         enterKeyHint="next"
                         placeholder="Contoh: Raka Pratama"
@@ -517,6 +522,7 @@ export default function MasukDaftarPage() {
                         name="email"
                         type="email"
                         required
+                        maxLength={254}
                         spellCheck={false}
                         autoComplete="username"
                         enterKeyHint="next"

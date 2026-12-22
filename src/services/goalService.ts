@@ -43,6 +43,9 @@ export function subscribeSavingGoals(
   );
 }
 
+const MAX_GOAL_RUPIAH = 1_000_000_000_000;
+const SAFE_ICON_PATTERN = /^[a-z0-9_]{1,60}$/;
+
 export async function createSavingGoal(
   uid: string,
   input: CreateGoalInput
@@ -51,10 +54,21 @@ export async function createSavingGoal(
   if (!cleanTitle) {
     throw new Error('Nama target tabungan wajib diisi.');
   }
+  if (cleanTitle.length > 100) {
+    throw new Error('Nama target tabungan maksimal 100 karakter.');
+  }
   const amountErr = validatePositiveNominal(input.targetAmount);
   if (amountErr) {
     throw new Error(amountErr);
   }
+
+  const cleanDeadline = input.deadlineLabel.trim() || 'Fleksibel';
+  if (cleanDeadline.length > 60) {
+    throw new Error('Label batas waktu target maksimal 60 karakter.');
+  }
+
+  const rawIcon = input.icon?.trim() || 'savings';
+  const cleanIcon = SAFE_ICON_PATTERN.test(rawIcon) ? rawIcon : 'savings';
 
   if (!db) {
     throw new Error('Koneksi Cloud Firestore belum tersedia.');
@@ -65,8 +79,8 @@ export async function createSavingGoal(
     title: cleanTitle,
     targetAmount: Math.round(input.targetAmount),
     currentAmount: 0,
-    deadlineLabel: input.deadlineLabel.trim() || 'Fleksibel',
-    icon: input.icon?.trim() || 'savings',
+    deadlineLabel: cleanDeadline,
+    icon: cleanIcon,
     createdAt: now,
     updatedAt: now,
   });
@@ -82,8 +96,11 @@ export async function depositToSavingGoal(
   if (amountErr) {
     throw new Error(amountErr);
   }
-  if (!input.walletId) {
+  if (!input.walletId || input.walletId.length > 128) {
     throw new Error('Pilih sumber dompet untuk setoran ini.');
+  }
+  if (!input.goalId || input.goalId.length > 128) {
+    throw new Error('Target tabungan tidak valid.');
   }
 
   if (!db) {
@@ -115,6 +132,11 @@ export async function depositToSavingGoal(
 
     if (wallet.balance < amount) {
       throw new Error('Saldo dompet sumber tidak mencukupi untuk setoran ini.');
+    }
+    if (goal.currentAmount + amount > MAX_GOAL_RUPIAH) {
+      throw new Error(
+        'Total dana terkumpul melebihi batas maksimum penyimpanan.'
+      );
     }
 
     tx.update(walletRef, {

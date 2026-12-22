@@ -29,6 +29,33 @@ import {
 } from './schemaValidators';
 
 export const TRANSACTIONS_PAGE_SIZE = 10;
+const MAX_RUPIAH_LIMIT = 1_000_000_000_000;
+
+function validateTransactionPayloadFields(input: {
+  type: 'expense' | 'income';
+  walletId: string;
+  category: string;
+  note?: string;
+  occurredAt: Date;
+}): void {
+  if (input.type !== 'expense' && input.type !== 'income') {
+    throw new Error('Jenis transaksi tidak valid.');
+  }
+  if (!input.walletId || input.walletId.length > 128) {
+    throw new Error('Pilih sumber dompet terlebih dulu.');
+  }
+  const cleanCategory = input.category.trim();
+  if (!cleanCategory || cleanCategory.length > 60) {
+    throw new Error('Kategori transaksi wajib diisi (maksimal 60 karakter).');
+  }
+  const cleanNote = input.note?.trim() || '';
+  if (cleanNote.length > 280) {
+    throw new Error('Catatan transaksi maksimal 280 karakter.');
+  }
+  if (!(input.occurredAt instanceof Date) || Number.isNaN(input.occurredAt.getTime())) {
+    throw new Error('Tanggal transaksi tidak valid.');
+  }
+}
 
 export interface PaginatedTransactionsResult {
   items: Transaction[];
@@ -175,9 +202,7 @@ export async function recordTransaction(
   if (validationError) {
     throw new Error(validationError);
   }
-  if (!input.walletId) {
-    throw new Error('Pilih sumber dompet terlebih dulu.');
-  }
+  validateTransactionPayloadFields(input);
 
   if (!db) {
     throw new Error('Koneksi Cloud Firestore belum tersedia.');
@@ -213,6 +238,15 @@ export async function recordTransaction(
         ? wallet.balance - amount
         : wallet.balance + amount;
 
+    if (
+      updatedBalance < -MAX_RUPIAH_LIMIT ||
+      updatedBalance > MAX_RUPIAH_LIMIT
+    ) {
+      throw new Error(
+        'Saldo dompet hasil transaksi melewati batas maksimum sistem.'
+      );
+    }
+
     tx.update(walletRef, {
       balance: updatedBalance,
       updatedAt: now,
@@ -233,6 +267,12 @@ export async function recordTransaction(
       };
     } else {
       nextTotalIncome += amount;
+    }
+
+    if (nextTotalSpent > MAX_RUPIAH_LIMIT || nextTotalIncome > MAX_RUPIAH_LIMIT) {
+      throw new Error(
+        'Akumulasi arus kas bulanan melewati batas maksimum pencatatan.'
+      );
     }
 
     tx.set(budgetRef, {
@@ -269,6 +309,7 @@ export async function editTransaction(
   if (validationError) {
     throw new Error(validationError);
   }
+  validateTransactionPayloadFields(input);
 
   if (!db) {
     throw new Error('Koneksi Cloud Firestore belum tersedia.');

@@ -43,11 +43,13 @@ export async function ensureUserInitialized(
   const authProvider: AuthProviderType =
     providerId === 'google.com' ? 'google.com' : 'password';
 
-  const displayName =
+  const rawDisplayName =
     options?.preferredDisplayName?.trim() ||
     firebaseUser.displayName?.trim() ||
-    firebaseUser.email?.split('@')[0] ||
+    firebaseUser.email?.split('@')[0]?.trim() ||
     'Pengguna Dompetin';
+  const displayName = rawDisplayName.slice(0, 120) || 'Pengguna Dompetin';
+  const cleanEmail = (firebaseUser.email || '').trim().slice(0, 254);
 
   const now = Timestamp.now();
   const currentMonth = toLocalMonthKey(new Date());
@@ -61,27 +63,39 @@ export async function ensureUserInitialized(
   const shouldSeedWallet =
     (options?.createDefaultWallet ?? true) && existingWallets.empty;
 
+  const budgetRef = doc(
+    firestore,
+    'users',
+    firebaseUser.uid,
+    'budgets',
+    currentMonth
+  );
+
+  let resolvedProfile: UserProfile | null = null;
+
   await runTransaction(firestore, async (tx) => {
-    const profileCheck = await tx.get(userRef);
+    // Seluruh operasi tx.get WAJIB dijalankan sebelum tx.set/tx.update
+    const [profileCheck, budgetCheck] = await Promise.all([
+      tx.get(userRef),
+      tx.get(budgetRef),
+    ]);
+
     if (!profileCheck.exists()) {
       tx.set(userRef, {
         uid: firebaseUser.uid,
         displayName,
-        email: firebaseUser.email || '',
+        email: cleanEmail,
         currency: 'IDR',
         authProvider,
         createdAt: now,
       });
+    } else {
+      resolvedProfile = normalizeUserProfile(
+        firebaseUser.uid,
+        profileCheck.data()
+      );
     }
 
-    const budgetRef = doc(
-      firestore,
-      'users',
-      firebaseUser.uid,
-      'budgets',
-      currentMonth
-    );
-    const budgetCheck = await tx.get(budgetRef);
     if (!budgetCheck.exists()) {
       tx.set(budgetRef, {
         monthKey: currentMonth,
@@ -109,10 +123,14 @@ export async function ensureUserInitialized(
     }
   });
 
+  if (resolvedProfile) {
+    return resolvedProfile;
+  }
+
   return {
     uid: firebaseUser.uid,
     displayName,
-    email: firebaseUser.email || '',
+    email: cleanEmail,
     currency: 'IDR',
     authProvider,
     createdAt: now.toDate(),

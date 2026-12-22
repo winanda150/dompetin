@@ -275,7 +275,6 @@ export default function CatatTransaksiPage() {
                     id="tx-nominal-input"
                     type="text"
                     inputMode="numeric"
-                    autoFocus
                     placeholder="0"
                     aria-invalid={Boolean(errorMsg && amount <= 0)}
                     value={formatNominalInputDisplay(amount)}
