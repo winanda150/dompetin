@@ -222,7 +222,6 @@ dompetin/
 │   ├── 🛠️ utils/                          # formatCurrency, dateGrouping, exportRecap, & unit tests
 │   └── 🧪 __tests__/                      # Integration tests alur 7 halaman SPA
 │
-├── 📋 CHANGELOG.md                        # Catatan perubahan fitur & pembaruan tiap rilis
 ├── 🤝 CODE_OF_CONDUCT.md                  # Standar etika interaksi komunitas di repositori
 ├── 🔒 .env* / .vscode/                    # (Lokal - diabaikan .gitignore) Variabel lingkungan & pengaturan editor
 ├── 🔥 firebase.json / firestore.rules     # (Lokal - diabaikan .gitignore) Konfigurasi & aturan Firestore
@@ -267,7 +266,7 @@ Repositori ini dirancang agar aman ditampilkan sebagai kode sumber publik sekali
 
 - **Layanan Web Resmi:** Aplikasi **Dompetin** dipublikasikan secara resmi untuk pengguna umum di **[https://dompetinn.vercel.app/](https://dompetinn.vercel.app/)**.
 - **Transparansi Kode & Hak Cipta (`All Rights Reserved`):** Repositori ini dibuka ke publik sebagai bentuk transparansi teknis dan etalase karya resmi pengembang (**I Wayan Winanda / WinandaDev**). Kode sumber disediakan untuk dilihat dan dipelajari, **bukan** untuk didistribusikan ulang, di-rebrand, atau di-hosting ulang sebagai layanan publik tiruan tanpa izin tertulis dari pemilik hak cipta. Lihat rincian di [LICENSE.md](LICENSE.md).
-- **Tata Kelola, Rilis & Keamanan:** Pengguna dapat melaporkan kendala non-keamanan melalui tab **Issues** dengan mengikuti [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), memantau pembaruan di [CHANGELOG.md](CHANGELOG.md), serta melaporkan temuan celah keamanan secara privat sesuai panduan di [SECURITY.md](SECURITY.md).
+- **Tata Kelola, Rilis & Keamanan:** Pengguna dapat melaporkan kendala non-keamanan melalui tab **Issues** dengan mengikuti [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), memantau pembaruan di tab **Releases**, serta melaporkan temuan celah keamanan secara privat sesuai panduan di [SECURITY.md](SECURITY.md).
 
 ---
 

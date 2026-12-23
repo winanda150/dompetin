@@ -163,7 +163,7 @@ export const WALLET_TYPE_LABELS: Record<WalletType, string> = {
 
 export const WALLET_TYPE_ICONS: Record<WalletType, string> = {
   bank: 'account_balance',
-  ewallet: 'contactless',
+  ewallet: 'smartphone',
   cash: 'payments',
 };
 

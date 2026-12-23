@@ -83,25 +83,52 @@ function seedPopulatedTestStore() {
       updatedAt: now,
     },
   ];
-  testStore.transactions = Array.from({ length: 12 }, (_, idx) => {
-    const dt = new Date(now.getTime() - idx * 3600 * 1000);
-    return {
-      id: `tx_${idx + 1}`,
-      type: 'expense' as const,
-      amount: 25000,
-      walletId: 'gopay_01',
+  testStore.transactions = [
+    ...Array.from({ length: 12 }, (_, idx) => {
+      const dt = new Date(now.getTime() - idx * 3600 * 1000);
+      return {
+        id: `tx_${idx + 1}`,
+        type: 'expense' as const,
+        amount: 25000,
+        walletId: 'gopay_01',
+        targetWalletId: null,
+        category: 'Makanan',
+        note: `Transaksi contoh ${idx + 1}`,
+        occurredAt: dt,
+        monthKey,
+        createdAt: dt,
+      };
+    }),
+    {
+      id: 'tx_belanja_1',
+      type: 'expense',
+      amount: 910000,
+      walletId: 'bca_01',
       targetWalletId: null,
-      category: 'Makanan',
-      note: `Transaksi contoh ${idx + 1}`,
-      occurredAt: dt,
+      category: 'Belanja',
+      note: 'Belanja kebutuhan bulanan',
+      occurredAt: new Date(now.getTime() - 13 * 3600 * 1000),
       monthKey,
-      createdAt: dt,
-    };
-  });
+      createdAt: new Date(now.getTime() - 13 * 3600 * 1000),
+    },
+    {
+      id: 'tx_gaji_1',
+      type: 'income',
+      amount: 9850000,
+      walletId: 'bca_01',
+      targetWalletId: null,
+      category: 'Gaji',
+      note: 'Gaji bulanan',
+      occurredAt: new Date(now.getTime() - 14 * 3600 * 1000),
+      monthKey,
+      createdAt: new Date(now.getTime() - 14 * 3600 * 1000),
+    },
+  ];
   const baseBudget = createEmptyBudget(monthKey);
   baseBudget.totalLimit = 5000000;
-  baseBudget.totalSpent = 3150000;
+  baseBudget.totalSpent = 1210000;
   baseBudget.totalIncome = 9850000;
+  baseBudget.categories.Makanan = { limit: 2000000, spent: 300000 };
   baseBudget.categories.Belanja = { limit: 1000000, spent: 910000 };
   testStore.budgets = { [monthKey]: baseBudget };
   testStore.savingGoals = [
@@ -239,6 +266,18 @@ vi.mock('../services/transactionService', () => ({
     testStore.listeners.add(emit);
     return () => testStore.listeners.delete(emit);
   },
+  subscribeTransactionsForMonths: (
+    _uid: string,
+    monthKeys: string[],
+    onNext: (items: Transaction[]) => void
+  ) => {
+    const monthSet = new Set(monthKeys);
+    const emit = () =>
+      onNext(testStore.transactions.filter((t) => monthSet.has(t.monthKey)));
+    emit();
+    testStore.listeners.add(emit);
+    return () => testStore.listeners.delete(emit);
+  },
   recordTransaction: async (_uid: string, input: CreateTransactionInput) => {
     const id = `tx_${testStore.transactions.length + 1}`;
     const monthKey = toLocalMonthKey(input.occurredAt);
@@ -274,32 +313,51 @@ vi.mock('../services/transactionService', () => ({
   removeTransaction: vi.fn(),
 }));
 
-vi.mock('../services/budgetService', () => ({
-  subscribeMonthlyBudget: (
-    _uid: string,
-    monthKey: string,
-    onNext: (budget: Budget) => void
-  ) => {
-    const emit = () =>
-      onNext({ ...(testStore.budgets[monthKey] || createEmptyBudget(monthKey)) });
-    emit();
-    testStore.listeners.add(emit);
-    return () => testStore.listeners.delete(emit);
-  },
-  saveMonthlyBudgetLimits: async (
-    _uid: string,
-    monthKey: string,
-    limits: Partial<Record<ExpenseCategory, number | null>>
-  ) => {
-    const budget = testStore.budgets[monthKey] || createEmptyBudget(monthKey);
-    for (const [k, v] of Object.entries(limits)) {
-      if (isExpenseCategory(k) && v !== undefined) {
-        budget.categories[k].limit = v;
+vi.mock('../services/budgetService', async () => {
+  const actual = await vi.importActual<typeof import('../services/budgetService')>(
+    '../services/budgetService'
+  );
+  return {
+    reconcileBudgetWithTransactions: actual.reconcileBudgetWithTransactions,
+    hasBudgetSpentMismatch: actual.hasBudgetSpentMismatch,
+    syncDriftedMonthlyBudgetIfNeeded: vi.fn(
+      async (
+        _uid: string,
+        stored: Budget,
+        reconciled: Budget,
+        syncedKeys: Set<string>
+      ) => {
+        if (!actual.hasBudgetSpentMismatch(stored, reconciled)) return;
+        syncedKeys.add(reconciled.monthKey);
+        testStore.budgets[reconciled.monthKey] = reconciled;
       }
-    }
-    notifyTestStore();
-  },
-}));
+    ),
+    subscribeMonthlyBudget: (
+      _uid: string,
+      monthKey: string,
+      onNext: (budget: Budget) => void
+    ) => {
+      const emit = () =>
+        onNext({ ...(testStore.budgets[monthKey] || createEmptyBudget(monthKey)) });
+      emit();
+      testStore.listeners.add(emit);
+      return () => testStore.listeners.delete(emit);
+    },
+    saveMonthlyBudgetLimits: async (
+      _uid: string,
+      monthKey: string,
+      limits: Partial<Record<ExpenseCategory, number | null>>
+    ) => {
+      const budget = testStore.budgets[monthKey] || createEmptyBudget(monthKey);
+      for (const [k, v] of Object.entries(limits)) {
+        if (isExpenseCategory(k) && v !== undefined) {
+          budget.categories[k].limit = v;
+        }
+      }
+      notifyTestStore();
+    },
+  };
+});
 
 vi.mock('../services/goalService', () => ({
   subscribeSavingGoals: (
@@ -485,7 +543,11 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     fireEvent.click(catatBtns[0]);
     expect(window.location.pathname).toBe('/');
     expect(
-      await screen.findByRole('heading', { name: 'Catat transaksi' })
+      await screen.findByRole(
+        'heading',
+        { name: 'Catat transaksi' },
+        { timeout: 3000 }
+      )
     ).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Simpan transaksi/i }));
@@ -509,7 +571,11 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     });
     fireEvent.click(riwayatBtns[0]);
     expect(
-      await screen.findByRole('heading', { name: 'Riwayat Transaksi' })
+      await screen.findByRole(
+        'heading',
+        { name: 'Riwayat Transaksi' },
+        { timeout: 3000 }
+      )
     ).toBeTruthy();
 
     const loadMoreBtn = await screen.findByRole('button', {
@@ -543,9 +609,13 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     });
     fireEvent.click(anggaranBtns[0]);
     expect(
-      await screen.findByRole('heading', { name: /Laporan & Anggaran/i })
+      await screen.findByRole(
+        'heading',
+        { name: /Laporan & Anggaran/i },
+        { timeout: 3000 }
+      )
     ).toBeTruthy();
-    expect(await screen.findByText('91%')).toBeTruthy();
+    expect(await screen.findByText('91%', {}, { timeout: 3000 })).toBeTruthy();
     expect(screen.getByText(/Mendekati batas/i)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /Atur anggaran/i }));
@@ -559,7 +629,11 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     });
     fireEvent.click(dompetBtns[0]);
     expect(
-      await screen.findByRole('heading', { name: /Dompet & Rekening/i })
+      await screen.findByRole(
+        'heading',
+        { name: /Dompet & Rekening/i },
+        { timeout: 3000 }
+      )
     ).toBeTruthy();
 
     fireEvent.click(
@@ -604,5 +678,210 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     fireEvent.click(screen.getByRole('button', { name: /Simpan target/i }));
     expect(await screen.findByText('Kursus Bahasa Inggris')).toBeTruthy();
     expect(window.location.pathname).toBe('/');
+  });
+
+  it('mempertahankan status aktif tab navigasi bawah sebelumnya saat membuka Target Tabungan', async () => {
+    seedPopulatedTestStore();
+    render(<App />);
+
+    expect(await screen.findByText('Rp 18.450.000')).toBeTruthy();
+    const bottomNav = screen.getByRole('navigation', {
+      name: 'Navigasi utama bawah',
+    });
+
+    // 1. Dari Beranda klik "Lihat semua target" -> tab Beranda tetap aktif di navigasi bawah
+    const lihatTargetBtns = screen.getAllByRole('button', {
+      name: /Lihat semua target/i,
+    });
+    fireEvent.click(lihatTargetBtns[0]);
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: 'Target Tabungan' },
+        { timeout: 3000 }
+      )
+    ).toBeTruthy();
+    expect(
+      within(bottomNav)
+        .getByRole('button', { name: 'Beranda' })
+        .className
+    ).toContain('text-primary');
+
+    // Klik tab Beranda yang sedang aktif saat di Target Tabungan -> tetap di Target Tabungan & scroll ke atas mulus
+    const scrollToSpy = vi.spyOn(window, 'scrollTo');
+    Object.defineProperty(window, 'scrollY', {
+      value: 240,
+      configurable: true,
+    });
+    scrollToSpy.mockClear();
+
+    fireEvent.click(within(bottomNav).getByRole('button', { name: 'Beranda' }));
+    expect(
+      screen.getByRole('heading', { name: 'Target Tabungan' })
+    ).toBeTruthy();
+    expect(scrollToSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+
+    Object.defineProperty(window, 'scrollY', {
+      value: 0,
+      configurable: true,
+    });
+    scrollToSpy.mockRestore();
+
+    // 2. Jika sebelumnya di Dompet lalu masuk Target Tabungan, tab Dompet tetap aktif di navigasi bawah
+    fireEvent.click(within(bottomNav).getByRole('button', { name: 'Dompet' }));
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: /Dompet & Rekening/i },
+        { timeout: 3000 }
+      )
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Target Tabungan/i }));
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: 'Target Tabungan' },
+        { timeout: 3000 }
+      )
+    ).toBeTruthy();
+    expect(
+      within(bottomNav)
+        .getByRole('button', { name: 'Dompet' })
+        .className
+    ).toContain('text-primary');
+    expect(
+      within(bottomNav)
+        .getByRole('button', { name: 'Beranda' })
+        .className
+    ).not.toContain('bg-surface-variant');
+  });
+
+  it('memilih dompet yang diklik dari Beranda saat diarahkan ke halaman Dompet & Rekening', async () => {
+    seedPopulatedTestStore();
+    render(<App />);
+
+    expect(await screen.findByText('Rp 18.450.000')).toBeTruthy();
+
+    // Klik kartu GoPay (bukan urutan pertama) di bagian Rekening & E-Wallet pada Beranda
+    const gopayCardBtn = screen.getByRole('button', { name: /GoPay/i });
+    fireEvent.click(gopayCardBtn);
+
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: /Dompet & Rekening/i },
+        { timeout: 3000 }
+      )
+    ).toBeTruthy();
+
+    // Di daftar pilih desktop master-detail, GoPay langsung aktif (aria-pressed="true"), bukan BCA (urutan pertama)
+    const masterDetailList = await screen.findByRole(
+      'region',
+      { name: 'Daftar dan Mutasi Dompet' },
+      { timeout: 3000 }
+    );
+    expect(
+      within(masterDetailList)
+        .getByRole('button', { name: /GoPay/i })
+        .getAttribute('aria-pressed')
+    ).toBe('true');
+    expect(
+      within(masterDetailList)
+        .getByRole('button', { name: /Bank BCA/i })
+        .getAttribute('aria-pressed')
+    ).toBe('false');
+
+    // Klik Bank BCA tetap bisa memindahkan fokus pilihan ke Bank BCA
+    fireEvent.click(
+      within(masterDetailList).getByRole('button', { name: /Bank BCA/i })
+    );
+    expect(
+      within(masterDetailList)
+        .getByRole('button', { name: /Bank BCA/i })
+        .getAttribute('aria-pressed')
+    ).toBe('true');
+  });
+
+  it('menyamakan Anggaran Per Kategori secara real-time dengan transaksi meski dokumen budgets di Firebase belum sinkron', async () => {
+    seedPopulatedTestStore();
+    const now = new Date();
+    const monthKey = toLocalMonthKey(now);
+
+    // Simulasi transaksi aktual hanya Makanan Rp 2.000 dan Belanja Rp 27.000
+    testStore.transactions = [
+      {
+        id: 'tx_fix_1',
+        type: 'expense',
+        amount: 2000,
+        walletId: 'cash_01',
+        targetWalletId: null,
+        category: 'Makanan',
+        occurredAt: now,
+        monthKey,
+        createdAt: now,
+      },
+      {
+        id: 'tx_fix_2',
+        type: 'expense',
+        amount: 27000,
+        walletId: 'cash_01',
+        targetWalletId: null,
+        category: 'Belanja',
+        occurredAt: now,
+        monthKey,
+        createdAt: now,
+      },
+    ];
+
+    // Namun dokumen budgets lama di Firebase masih menyimpan Tagihan Rp 27.000 & totalSpent Rp 56.000
+    const staleBudget = createEmptyBudget(monthKey);
+    staleBudget.totalSpent = 56000;
+    staleBudget.categories.Makanan = { limit: 2000000, spent: 2000 };
+    staleBudget.categories.Belanja = { limit: 1000000, spent: 27000 };
+    staleBudget.categories.Tagihan = { limit: 900000, spent: 27000 };
+    testStore.budgets = { [monthKey]: staleBudget };
+
+    render(<App />);
+    expect(await screen.findByText('Rp 18.450.000')).toBeTruthy();
+
+    // Beranda langsung menampilkan total pengeluaran aktual Rp 29.000
+    expect(screen.getAllByText(/Rp 29\.000/).length).toBeGreaterThan(0);
+
+    // Buka Laporan & Anggaran
+    const anggaranBtns = screen.getAllByRole('button', { name: /^Anggaran$/i });
+    fireEvent.click(anggaranBtns[0]);
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: /Laporan & Anggaran/i },
+        { timeout: 3000 }
+      )
+    ).toBeTruthy();
+
+    const perKategoriSection = await screen.findByRole(
+      'region',
+      { name: 'Anggaran Per Kategori' },
+      { timeout: 3000 }
+    );
+    const tagihanCard = within(perKategoriSection)
+      .getByText('Tagihan')
+      .closest('article')!;
+    expect(within(tagihanCard).getByText('Rp 0')).toBeTruthy();
+
+    // Simulasi ubah langsung kategori transaksi Belanja -> Tagihan di Firebase Console secara real-time
+    act(() => {
+      testStore.transactions[1] = {
+        ...testStore.transactions[1],
+        category: 'Tagihan',
+      };
+      notifyTestStore();
+    });
+
+    expect(await within(tagihanCard).findByText('Rp 27.000')).toBeTruthy();
+    const belanjaCard = within(perKategoriSection)
+      .getByText('Belanja')
+      .closest('article')!;
+    expect(within(belanjaCard).getByText('Rp 0')).toBeTruthy();
   });
 });

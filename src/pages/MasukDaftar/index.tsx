@@ -264,7 +264,9 @@ export default function MasukDaftarPage() {
           className="hidden bg-primary text-primary-on md:col-span-5 md:flex md:flex-col md:justify-between md:gap-6 md:p-8 lg:col-span-6 lg:min-h-dvh lg:items-center lg:justify-center lg:gap-8 lg:text-center"
         >
           <div className="flex items-center gap-2.5 lg:justify-center">
-            <DompetinLogoIcon size={40} className="h-10 w-10" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-container-lowest p-1.5">
+              <DompetinLogoIcon size={28} className="h-full w-full" />
+            </div>
             <span className="font-display text-headline-md text-primary-on">
               Dompetin
             </span>

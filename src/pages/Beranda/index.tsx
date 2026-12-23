@@ -455,7 +455,7 @@ export default function BerandaPage() {
               <button
                 key={wallet.id}
                 type="button"
-                onClick={() => navigateTo('dompet')}
+                onClick={() => navigateTo('dompet', { walletId: wallet.id })}
                 className="flex h-full flex-col justify-between gap-2.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4 text-left shadow-ambient transition-colors duration-state ease-state hover:border-primary/50 lg:gap-4"
               >
                 <div className="flex items-center justify-between gap-1.5">

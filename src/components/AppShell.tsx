@@ -80,18 +80,18 @@ const MOBILE_NAV_ITEMS: NavItem[] = [
 const DEFAULT_DOC_TITLE = 'Dompetin - Pengelolaan Keuangan Pribadi';
 
 const PAGE_TITLES: Record<AppPageId, string> = {
-  beranda: 'Beranda — Dompetin',
-  catat: 'Catat Transaksi — Dompetin',
-  transaksi: 'Riwayat Transaksi — Dompetin',
-  anggaran: 'Laporan & Anggaran — Dompetin',
-  dompet: 'Dompet & Rekening — Dompetin',
-  tabungan: 'Target Tabungan — Dompetin',
+  beranda: 'Beranda - Dompetin',
+  catat: 'Catat Transaksi - Dompetin',
+  transaksi: 'Riwayat Transaksi - Dompetin',
+  anggaran: 'Laporan & Anggaran - Dompetin',
+  dompet: 'Dompet & Rekening - Dompetin',
+  tabungan: 'Target Tabungan - Dompetin',
 };
 
 export function AppShell({ children }: { children: ReactNode }) {
   const { user, signOutUser } = useAuth();
   const { isOffline, toasts, dismissToast } = useFinance();
-  const { activePage, navigateTo } = useAppNavigation();
+  const { activePage, activeBottomNavPage, navigateTo } = useAppNavigation();
 
   // Layar fokus tanpa distraksi navigasi utama
   const isFocusedFlow = activePage === 'catat';
@@ -145,8 +145,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
   };
 
-  const handleNavClick = (targetPage: AppPageId) => {
-    if (activePage === targetPage) {
+  const handleNavClick = (
+    targetPage: AppPageId,
+    isAlreadyActive = activePage === targetPage
+  ) => {
+    if (isAlreadyActive) {
       scrollToTopSmooth();
       return;
     }
@@ -191,7 +194,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <button
                   key={item.page}
                   type="button"
-                  onClick={() => handleNavClick(item.page)}
+                  onClick={() => handleNavClick(item.page, active)}
                   aria-current={active ? 'page' : undefined}
                   className={`flex min-h-[44px] w-full items-center gap-2.5 rounded-md px-4 py-2.5 text-left text-label-lg transition-colors duration-state ease-state ${
                     active
@@ -268,13 +271,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         >
           <div className="grid w-full grid-cols-4 gap-1 px-2 py-2 sm:gap-2 sm:px-6">
             {MOBILE_NAV_ITEMS.map((item) => {
-              const active = activePage === item.page;
+              const isCurrentPage = activePage === item.page;
+              const active = activeBottomNavPage === item.page;
               return (
                 <button
                   key={item.page}
                   type="button"
-                  onClick={() => handleNavClick(item.page)}
-                  aria-current={active ? 'page' : undefined}
+                  onClick={() => handleNavClick(item.page, active)}
+                  aria-current={isCurrentPage ? 'page' : undefined}
                   className={`flex min-h-[48px] flex-col items-center justify-center gap-1 rounded-md px-1 py-1.5 text-label-sm transition-colors duration-state ease-state ${
                     active
                       ? 'bg-surface-variant font-semibold text-primary'

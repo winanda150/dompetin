@@ -7,7 +7,12 @@ import { useAuth } from '../../context/AuthContext';
 import { useFinance } from '../../context/FinanceContext';
 import { useAppNavigation } from '../../context/NavigationContext';
 import { subscribeWalletMutations } from '../../services/transactionService';
-import type { Transaction, Wallet, WalletType } from '../../types/finance';
+import {
+  WALLET_TYPE_ICONS,
+  type Transaction,
+  type Wallet,
+  type WalletType,
+} from '../../types/finance';
 import {
   formatRelativeDateHeading,
   formatTimeHHMM,
@@ -22,12 +27,6 @@ import {
 } from '../../utils/formatCurrency';
 
 type WalletFilter = 'all' | WalletType;
-
-const WALLET_ICON_STITCH: Record<WalletType, string> = {
-  bank: 'account_balance',
-  ewallet: 'smartphone',
-  cash: 'payments',
-};
 
 const WALLET_SHORT_LABEL: Record<WalletType, string> = {
   bank: 'Rekening',
@@ -91,7 +90,7 @@ function getMutationRowView(tx: Transaction, walletId: string) {
 
 export default function DompetRekeningPage() {
   const { user } = useAuth();
-  const { navigateTo } = useAppNavigation();
+  const { navigateTo, pageParams } = useAppNavigation();
   const {
     wallets,
     loadingData,
@@ -102,7 +101,13 @@ export default function DompetRekeningPage() {
   } = useFinance();
 
   const [walletFilter, setWalletFilter] = useState<WalletFilter>('all');
-  const [selectedWalletId, setSelectedWalletId] = useState<string>('');
+  const [selectedWalletId, setSelectedWalletId] = useState<string>(
+    () => pageParams.walletId || ''
+  );
+  const [highlightedWalletId, setHighlightedWalletId] = useState<string>(
+    () => pageParams.walletId || ''
+  );
+  const appliedParamWalletIdRef = useRef<string | undefined>(undefined);
   const [addOpen, setAddOpen] = useState<boolean>(false);
   const [transferOpen, setTransferOpen] = useState<boolean>(false);
   const [mutationWallet, setMutationWallet] = useState<Wallet | null>(null);
@@ -112,14 +117,39 @@ export default function DompetRekeningPage() {
   const [detailError, setDetailError] = useState<string | null>(null);
 
   useEffect(() => {
+    const targetId = pageParams.walletId;
+    if (!targetId) {
+      appliedParamWalletIdRef.current = undefined;
+      setHighlightedWalletId('');
+      return;
+    }
+    if (
+      targetId !== appliedParamWalletIdRef.current &&
+      wallets.some((w) => w.id === targetId)
+    ) {
+      appliedParamWalletIdRef.current = targetId;
+      setWalletFilter('all');
+      setSelectedWalletId(targetId);
+      setHighlightedWalletId(targetId);
+    }
+  }, [pageParams.walletId, wallets]);
+
+  useEffect(() => {
     if (wallets.length === 0) {
       setSelectedWalletId('');
+      return;
+    }
+    if (
+      pageParams.walletId &&
+      appliedParamWalletIdRef.current !== pageParams.walletId &&
+      wallets.some((w) => w.id === pageParams.walletId)
+    ) {
       return;
     }
     if (!wallets.some((w) => w.id === selectedWalletId)) {
       setSelectedWalletId(wallets[0].id);
     }
-  }, [wallets, selectedWalletId]);
+  }, [wallets, selectedWalletId, pageParams.walletId]);
 
   const selectedWallet = useMemo(
     () => wallets.find((w) => w.id === selectedWalletId) || wallets[0] || null,
@@ -448,17 +478,22 @@ export default function DompetRekeningPage() {
                   ? Math.round((wallet.balance / totals.positiveBase) * 100)
                   : 0;
               const isPrimaryBadge = idx === 0 || sharePercent >= 50;
+              const isHighlighted = wallet.id === highlightedWalletId;
 
               return (
                 <article
                   key={wallet.id}
-                  className="flex h-full flex-col justify-between gap-2.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4 shadow-ambient sm:gap-4 sm:p-6"
+                  className={`flex h-full flex-col justify-between gap-2.5 rounded-xl border p-4 shadow-ambient transition-colors duration-state ease-state sm:gap-4 sm:p-6 ${
+                    isHighlighted
+                      ? 'border-primary bg-surface-variant/30'
+                      : 'border-outline-variant/40 bg-surface-container-lowest'
+                  }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-container-low text-primary">
                         <Icon
-                          name={WALLET_ICON_STITCH[wallet.type]}
+                          name={WALLET_TYPE_ICONS[wallet.type]}
                           size={20}
                         />
                       </span>
@@ -535,7 +570,7 @@ export default function DompetRekeningPage() {
                         }`}
                       >
                         <Icon
-                          name={WALLET_ICON_STITCH[wallet.type]}
+                          name={WALLET_TYPE_ICONS[wallet.type]}
                           size={22}
                         />
                       </span>
@@ -762,7 +797,7 @@ function AddWalletModal({
                       : 'border-outline-variant/60 bg-surface-container-lowest text-on-surface-variant hover:bg-surface-variant'
                   }`}
                 >
-                  <Icon name={WALLET_ICON_STITCH[t]} size={18} />
+                  <Icon name={WALLET_TYPE_ICONS[t]} size={18} />
                   <span>{WALLET_SHORT_LABEL[t]}</span>
                 </button>
               );

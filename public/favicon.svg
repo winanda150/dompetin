@@ -1,5 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <rect width="64" height="64" rx="16" fill="#005F49"/>
-  <path d="M16 22C16 18.6863 18.6863 16 22 16H44C46.2091 16 48 17.7909 48 20V22H22C20.8954 22 20 22.8954 20 24C20 25.1046 20.8954 26 22 26H46C48.2091 26 50 27.7909 50 30V44C50 46.2091 48.2091 48 46 48H22C18.6863 48 16 45.3137 16 42V22Z" fill="#FFFFFF"/>
-  <circle cx="41" cy="37" r="3.5" fill="#FE932C"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" width="120" height="120" fill="none">
+  <!-- Outer D Base -->
+  <path d="M16 14H58C83.4051 14 104 34.5949 104 60C104 85.4051 83.4051 106 58 106H16V14Z" fill="#006B4E"/>
+  <!-- Right Curve Subtle Tonal Depth -->
+  <path d="M58 14C83.4051 14 104 34.5949 104 60C104 85.4051 83.4051 106 58 106V14Z" fill="#005A41"/>
+  <!-- Inner White Counter -->
+  <path d="M24 28H56C73.6731 28 88 42.3269 88 60C88 77.6731 73.6731 92 56 92H24V28Z" fill="#FFFFFF"/>
+  <!-- Large Amber Coin Inside Counter -->
+  <circle cx="63" cy="60" r="10.5" fill="#F7941D"/>
+  <!-- Left Wallet Fold Triangle -->
+  <path d="M16 14L49 49C54 54 54 66 49 71L16 106V14Z" fill="#005C43"/>
+  <!-- Bottom-Left Curved Pocket Flap -->
+  <path d="M16 106C31 90 43 78 52 70C56 66 56 59 52 55C46 66 34 83 16 106Z" fill="#003E2D"/>
+  <!-- Small Amber Clasp Dot on Fold -->
+  <circle cx="37" cy="60" r="4.8" fill="#F7941D"/>
 </svg>

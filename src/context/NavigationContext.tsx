@@ -19,8 +19,16 @@ export interface PageParams {
   walletId?: string;
 }
 
+const BOTTOM_NAV_PAGES: ReadonlySet<AppPageId> = new Set<AppPageId>([
+  'beranda',
+  'transaksi',
+  'anggaran',
+  'dompet',
+]);
+
 interface NavigationContextValue {
   activePage: AppPageId;
+  activeBottomNavPage: AppPageId;
   pageParams: PageParams;
   navigateTo: (page: AppPageId, params?: PageParams) => void;
   goBack: () => void;
@@ -31,6 +39,8 @@ const NavigationContext = createContext<NavigationContextValue | null>(null);
 export function NavigationProvider({ children }: { children: ReactNode }) {
   const [activePage, setActivePage] = useState<AppPageId>('beranda');
   const [previousPage, setPreviousPage] = useState<AppPageId>('beranda');
+  const [lastBottomNavPage, setLastBottomNavPage] =
+    useState<AppPageId>('beranda');
   const [pageParams, setPageParams] = useState<PageParams>({});
 
   const navigateTo = useCallback(
@@ -38,6 +48,9 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       setPreviousPage((currentPrev) =>
         activePage !== page ? activePage : currentPrev
       );
+      if (BOTTOM_NAV_PAGES.has(page)) {
+        setLastBottomNavPage(page);
+      }
       setActivePage(page);
       setPageParams(params);
       if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
@@ -48,6 +61,9 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
   );
 
   const goBack = useCallback(() => {
+    if (BOTTOM_NAV_PAGES.has(previousPage)) {
+      setLastBottomNavPage(previousPage);
+    }
     setActivePage(previousPage);
     setPageParams({});
     if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
@@ -55,14 +71,19 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
     }
   }, [previousPage]);
 
+  const activeBottomNavPage = BOTTOM_NAV_PAGES.has(activePage)
+    ? activePage
+    : lastBottomNavPage;
+
   const value = useMemo<NavigationContextValue>(
     () => ({
       activePage,
+      activeBottomNavPage,
       pageParams,
       navigateTo,
       goBack,
     }),
-    [activePage, pageParams, navigateTo, goBack]
+    [activePage, activeBottomNavPage, pageParams, navigateTo, goBack]
   );
 
   return (

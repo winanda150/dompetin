@@ -8,7 +8,12 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { subscribeMonthlyBudget, saveMonthlyBudgetLimits } from '../services/budgetService';
+import {
+  reconcileBudgetWithTransactions,
+  saveMonthlyBudgetLimits,
+  subscribeMonthlyBudget,
+  syncDriftedMonthlyBudgetIfNeeded,
+} from '../services/budgetService';
 import {
   createSavingGoal,
   depositToSavingGoal,
@@ -19,6 +24,7 @@ import {
   recordTransaction,
   removeTransaction,
   subscribeRecentTransactions,
+  subscribeTransactionsForMonths,
 } from '../services/transactionService';
 import {
   createWallet,
@@ -116,12 +122,21 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const [recentTransactions, setRecentTransactions] = useState<Transaction[]>(
     []
   );
-  const [currentBudget, setCurrentBudget] = useState<Budget>(() =>
+  const [monthlySummaryTransactions, setMonthlySummaryTransactions] = useState<
+    Transaction[]
+  >([]);
+  const [rawCurrentBudget, setRawCurrentBudget] = useState<Budget>(() =>
     createEmptyBudget(currentMonthKey)
   );
-  const [previousBudget, setPreviousBudget] = useState<Budget>(() =>
+  const [rawPreviousBudget, setRawPreviousBudget] = useState<Budget>(() =>
     createEmptyBudget(previousMonthKey)
   );
+  const [budgetSummaryReady, setBudgetSummaryReady] = useState<{
+    currentDoc: boolean;
+    previousDoc: boolean;
+    txReady: boolean;
+  }>({ currentDoc: false, previousDoc: false, txReady: false });
+  const syncedBudgetFingerprintsRef = useRef<Set<string>>(new Set());
   const [savingGoals, setSavingGoals] = useState<SavingGoal[]>([]);
   const [loadingData, setLoadingData] = useState<boolean>(true);
   const [dataError, setDataError] = useState<string | null>(null);
@@ -179,8 +194,14 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     if (!user) {
       setWallets([]);
       setRecentTransactions([]);
-      setCurrentBudget(createEmptyBudget(currentMonthKey));
-      setPreviousBudget(createEmptyBudget(previousMonthKey));
+      setMonthlySummaryTransactions([]);
+      setRawCurrentBudget(createEmptyBudget(currentMonthKey));
+      setRawPreviousBudget(createEmptyBudget(previousMonthKey));
+      setBudgetSummaryReady({
+        currentDoc: false,
+        previousDoc: false,
+        txReady: false,
+      });
       setSavingGoals([]);
       setLoadingData(false);
       setDataError(null);
@@ -189,11 +210,16 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
     setLoadingData(true);
     setDataError(null);
+    setBudgetSummaryReady({
+      currentDoc: false,
+      previousDoc: false,
+      txReady: false,
+    });
 
     let loadedSlices = 0;
     const markSliceReady = () => {
       loadedSlices += 1;
-      if (loadedSlices >= 4) {
+      if (loadedSlices >= 5) {
         setLoadingData(false);
       }
     };
@@ -205,6 +231,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
     let walletsInitialized = false;
     let txInitialized = false;
+    let monthlyTxInitialized = false;
     let budgetInitialized = false;
     let goalsInitialized = false;
 
@@ -233,11 +260,30 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       handleListenerError
     );
 
+    const unsubMonthlyTransactions = subscribeTransactionsForMonths(
+      user.uid,
+      [previousMonthKey, currentMonthKey],
+      (items) => {
+        setMonthlySummaryTransactions(items);
+        setBudgetSummaryReady((prev) =>
+          prev.txReady ? prev : { ...prev, txReady: true }
+        );
+        if (!monthlyTxInitialized) {
+          monthlyTxInitialized = true;
+          markSliceReady();
+        }
+      },
+      handleListenerError
+    );
+
     const unsubBudget = subscribeMonthlyBudget(
       user.uid,
       currentMonthKey,
       (budget) => {
-        setCurrentBudget(budget);
+        setRawCurrentBudget(budget);
+        setBudgetSummaryReady((prev) =>
+          prev.currentDoc ? prev : { ...prev, currentDoc: true }
+        );
         if (!budgetInitialized) {
           budgetInitialized = true;
           markSliceReady();
@@ -250,7 +296,10 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       user.uid,
       previousMonthKey,
       (budget) => {
-        setPreviousBudget(budget);
+        setRawPreviousBudget(budget);
+        setBudgetSummaryReady((prev) =>
+          prev.previousDoc ? prev : { ...prev, previousDoc: true }
+        );
       },
       () => {}
     );
@@ -270,11 +319,57 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     return () => {
       unsubWallets();
       unsubRecent();
+      unsubMonthlyTransactions();
       unsubBudget();
       unsubPreviousBudget();
       unsubGoals();
     };
   }, [user, currentMonthKey, previousMonthKey, reloadNonce]);
+
+  const currentBudget = useMemo(
+    () =>
+      reconcileBudgetWithTransactions(
+        rawCurrentBudget,
+        monthlySummaryTransactions
+      ),
+    [rawCurrentBudget, monthlySummaryTransactions]
+  );
+
+  const previousBudget = useMemo(
+    () =>
+      reconcileBudgetWithTransactions(
+        rawPreviousBudget,
+        monthlySummaryTransactions
+      ),
+    [rawPreviousBudget, monthlySummaryTransactions]
+  );
+
+  useEffect(() => {
+    if (!user || !budgetSummaryReady.txReady) return;
+    if (budgetSummaryReady.currentDoc) {
+      void syncDriftedMonthlyBudgetIfNeeded(
+        user.uid,
+        rawCurrentBudget,
+        currentBudget,
+        syncedBudgetFingerprintsRef.current
+      );
+    }
+    if (budgetSummaryReady.previousDoc) {
+      void syncDriftedMonthlyBudgetIfNeeded(
+        user.uid,
+        rawPreviousBudget,
+        previousBudget,
+        syncedBudgetFingerprintsRef.current
+      );
+    }
+  }, [
+    user,
+    budgetSummaryReady,
+    rawCurrentBudget,
+    currentBudget,
+    rawPreviousBudget,
+    previousBudget,
+  ]);
 
   const retryListeners = useCallback(() => {
     setReloadNonce((n) => n + 1);

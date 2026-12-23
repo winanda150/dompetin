@@ -12,10 +12,15 @@ import { TransactionRow } from '../../components/TransactionRow';
 import { useAuth } from '../../context/AuthContext';
 import { useFinance } from '../../context/FinanceContext';
 import { useAppNavigation } from '../../context/NavigationContext';
-import { subscribeMonthlyBudget } from '../../services/budgetService';
+import {
+  reconcileBudgetWithTransactions,
+  subscribeMonthlyBudget,
+  syncDriftedMonthlyBudgetIfNeeded,
+} from '../../services/budgetService';
 import {
   fetchNextTransactionsPage,
   subscribeFirstTransactionsPage,
+  subscribeTransactionsForMonths,
 } from '../../services/transactionService';
 import {
   EXPENSE_CATEGORIES,
@@ -70,9 +75,15 @@ export default function RiwayatTransaksiPage() {
   const [reloadTick, setReloadTick] = useState<number>(0);
   const hasLoadedExtraRef = useRef<boolean>(false);
 
-  const [monthBudget, setMonthBudget] = useState<Budget>(() =>
+  const [rawMonthBudget, setRawMonthBudget] = useState<Budget>(() =>
     createEmptyBudget(selectedMonth)
   );
+  const [monthTransactions, setMonthTransactions] = useState<Transaction[]>([]);
+  const [monthBudgetStatus, setMonthBudgetStatus] = useState<{
+    docReady: boolean;
+    txReady: boolean;
+  }>({ docReady: false, txReady: false });
+  const syncedMonthFingerprintsRef = useRef<Set<string>>(new Set());
 
   const [activeTx, setActiveTx] = useState<Transaction | null>(null);
   const [exportOpen, setExportOpen] = useState<boolean>(false);
@@ -84,6 +95,7 @@ export default function RiwayatTransaksiPage() {
     setListError(null);
     setExtraItems([]);
     hasLoadedExtraRef.current = false;
+    setMonthBudgetStatus({ docReady: false, txReady: false });
 
     const unsubList = subscribeFirstTransactionsPage(
       user.uid,
@@ -102,20 +114,53 @@ export default function RiwayatTransaksiPage() {
       }
     );
 
+    const unsubMonthTx = subscribeTransactionsForMonths(
+      user.uid,
+      [selectedMonth],
+      (items) => {
+        setMonthTransactions(items);
+        setMonthBudgetStatus((prev) =>
+          prev.txReady ? prev : { ...prev, txReady: true }
+        );
+      },
+      () => {}
+    );
+
     const unsubBudget = subscribeMonthlyBudget(
       user.uid,
       selectedMonth,
       (budget) => {
-        setMonthBudget(budget);
+        setRawMonthBudget(budget);
+        setMonthBudgetStatus((prev) =>
+          prev.docReady ? prev : { ...prev, docReady: true }
+        );
       },
       () => {}
     );
 
     return () => {
       unsubList();
+      unsubMonthTx();
       unsubBudget();
     };
   }, [user, selectedMonth, reloadTick]);
+
+  const monthBudget = useMemo(
+    () => reconcileBudgetWithTransactions(rawMonthBudget, monthTransactions),
+    [rawMonthBudget, monthTransactions]
+  );
+
+  useEffect(() => {
+    if (!user || !monthBudgetStatus.docReady || !monthBudgetStatus.txReady) {
+      return;
+    }
+    void syncDriftedMonthlyBudgetIfNeeded(
+      user.uid,
+      rawMonthBudget,
+      monthBudget,
+      syncedMonthFingerprintsRef.current
+    );
+  }, [user, monthBudgetStatus, rawMonthBudget, monthBudget]);
 
   const handleLoadMore = async () => {
     if (!user || cursor === null || loadingMore) return;

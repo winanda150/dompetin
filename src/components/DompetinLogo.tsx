@@ -12,7 +12,7 @@ export function DompetinLogoIcon({
       aria-hidden="true"
       width={size}
       height={size}
-      className={`shrink-0 select-none ${className}`.trim()}
+      className={`shrink-0 select-none object-contain ${className}`.trim()}
     />
   );
 }

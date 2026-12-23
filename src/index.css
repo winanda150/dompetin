@@ -67,6 +67,16 @@
         --color-on-surface-variant: 62 73 68;
         --color-outline: 110 122 116;
         --color-outline-variant: 189 201 194;
+        --scrollbar-thumb: rgb(var(--color-primary-container));
+        --scrollbar-track: rgb(var(--color-surface-container-low));
+        accent-color: rgb(var(--color-primary));
+    }
+
+    @media (prefers-contrast: more) {
+        :root {
+            --scrollbar-thumb: #002e22;
+            --scrollbar-track: #ffffff;
+        }
     }
 
     html {
@@ -174,6 +184,69 @@
 
 .tabular-nums {
     font-variant-numeric: tabular-nums;
+}
+
+/* Custom Dompetin scrollbar (Modern Web Guidance) */
+html,
+.app-shell-main-scroll,
+dialog,
+.overflow-y-auto:not(.scrollbar-none),
+.overflow-x-auto:not(.scrollbar-none) {
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    scrollbar-width: thin;
+}
+
+@media (prefers-contrast: more) {
+    html,
+    .app-shell-main-scroll,
+    dialog,
+    .overflow-y-auto:not(.scrollbar-none),
+    .overflow-x-auto:not(.scrollbar-none) {
+        scrollbar-width: auto;
+    }
+}
+
+@supports not (scrollbar-color: auto) {
+    html,
+    .app-shell-main-scroll,
+    dialog,
+    .overflow-y-auto:not(.scrollbar-none),
+    .overflow-x-auto:not(.scrollbar-none) {
+        scrollbar-width: auto;
+    }
+
+    :where(
+            html,
+            .app-shell-main-scroll,
+            dialog,
+            .overflow-y-auto,
+            .overflow-x-auto
+        ):not(.scrollbar-none)::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    :where(
+            html,
+            .app-shell-main-scroll,
+            dialog,
+            .overflow-y-auto,
+            .overflow-x-auto
+        ):not(.scrollbar-none)::-webkit-scrollbar-track {
+        background: var(--scrollbar-track);
+    }
+
+    :where(
+            html,
+            .app-shell-main-scroll,
+            dialog,
+            .overflow-y-auto,
+            .overflow-x-auto
+        ):not(.scrollbar-none)::-webkit-scrollbar-thumb {
+        background: var(--scrollbar-thumb);
+        border-radius: 9999px;
+        border: 1px solid var(--scrollbar-track);
+    }
 }
 
 .scrollbar-none {

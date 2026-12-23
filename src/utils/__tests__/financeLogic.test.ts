@@ -23,7 +23,11 @@ import {
   normalizeWallet,
 } from '../../services/schemaValidators';
 import { sanitizeSpreadsheetText } from '../exportRecap';
-import type { Transaction } from '../../types/finance';
+import {
+  hasBudgetSpentMismatch,
+  reconcileBudgetWithTransactions,
+} from '../../services/budgetService';
+import { createEmptyBudget, type Transaction } from '../../types/finance';
 
 describe('formatCurrency & aturan kalkulasi bisnis', () => {
   it('memformat nominal Rupiah integer dengan pemisah titik dan penanda +/-', () => {
@@ -254,5 +258,86 @@ describe('sanitizeSpreadsheetText proteksi Formula Injection ekspor Excel', () =
       'Bank BCA -> GoPay'
     );
     expect(sanitizeSpreadsheetText('')).toBe('');
+  });
+});
+
+describe('reconcileBudgetWithTransactions sinkronisasi real-time anggaran', () => {
+  it('menghitung ulang totalSpent, totalIncome, dan spent tiap kategori sesuai transaksi aktual', () => {
+    const base = createEmptyBudget('2026-12');
+    // Simulasi data budgets lama di Firestore yang sempat tidak sinkron
+    base.totalSpent = 56000;
+    base.categories.Makanan = { limit: 2000000, spent: 2000 };
+    base.categories.Belanja = { limit: 1000000, spent: 27000 };
+    base.categories.Tagihan = { limit: 900000, spent: 27000 };
+
+    const txs: Transaction[] = [
+      {
+        id: 't1',
+        type: 'expense',
+        amount: 2000,
+        walletId: 'cash',
+        targetWalletId: null,
+        category: 'Makanan',
+        occurredAt: new Date('2026-12-23T10:00:00'),
+        monthKey: '2026-12',
+        createdAt: new Date('2026-12-23T10:00:00'),
+      },
+      {
+        id: 't2',
+        type: 'expense',
+        amount: 27000,
+        walletId: 'cash',
+        targetWalletId: null,
+        category: 'Belanja',
+        occurredAt: new Date('2026-12-23T11:00:00'),
+        monthKey: '2026-12',
+        createdAt: new Date('2026-12-23T11:00:00'),
+      },
+      {
+        id: 't3',
+        type: 'income',
+        amount: 500000,
+        walletId: 'bca',
+        targetWalletId: null,
+        category: 'Gaji',
+        occurredAt: new Date('2026-12-20T09:00:00'),
+        monthKey: '2026-12',
+        createdAt: new Date('2026-12-20T09:00:00'),
+      },
+      {
+        id: 't4',
+        type: 'transfer',
+        amount: 100000,
+        walletId: 'bca',
+        targetWalletId: 'cash',
+        category: 'Pindah Saldo',
+        occurredAt: new Date('2026-12-21T09:00:00'),
+        monthKey: '2026-12',
+        createdAt: new Date('2026-12-21T09:00:00'),
+      },
+      {
+        id: 't5',
+        type: 'expense',
+        amount: 99000,
+        walletId: 'cash',
+        targetWalletId: null,
+        category: 'Tagihan',
+        occurredAt: new Date('2026-11-25T09:00:00'),
+        monthKey: '2026-11',
+        createdAt: new Date('2026-11-25T09:00:00'),
+      },
+    ];
+
+    expect(hasBudgetSpentMismatch(base, reconcileBudgetWithTransactions(base, txs))).toBe(
+      true
+    );
+
+    const reconciled = reconcileBudgetWithTransactions(base, txs);
+    expect(reconciled.totalSpent).toBe(29000);
+    expect(reconciled.totalIncome).toBe(500000);
+    expect(reconciled.categories.Makanan).toEqual({ limit: 2000000, spent: 2000 });
+    expect(reconciled.categories.Belanja).toEqual({ limit: 1000000, spent: 27000 });
+    expect(reconciled.categories.Tagihan).toEqual({ limit: 900000, spent: 0 });
+    expect(hasBudgetSpentMismatch(reconciled, reconciled)).toBe(false);
   });
 });

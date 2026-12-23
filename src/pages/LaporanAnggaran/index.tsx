@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { DompetinLogoIcon } from '../../components/DompetinLogo';
 import { ErrorStateCard } from '../../components/DataStateViews';
 import { Icon } from '../../components/Icon';
@@ -6,12 +6,18 @@ import { ModalDialog } from '../../components/ModalDialog';
 import { useAuth } from '../../context/AuthContext';
 import { useFinance } from '../../context/FinanceContext';
 import { useAppNavigation } from '../../context/NavigationContext';
-import { subscribeMonthlyBudget } from '../../services/budgetService';
+import {
+  reconcileBudgetWithTransactions,
+  subscribeMonthlyBudget,
+  syncDriftedMonthlyBudgetIfNeeded,
+} from '../../services/budgetService';
+import { subscribeTransactionsForMonths } from '../../services/transactionService';
 import {
   CATEGORY_ICONS,
   createEmptyBudget,
   type Budget,
   type ExpenseCategory,
+  type Transaction,
 } from '../../types/finance';
 import {
   formatMonthKeyLabel,
@@ -78,9 +84,14 @@ export default function LaporanAnggaranPage() {
   const [activeTrendMonth, setActiveTrendMonth] =
     useState<string>(currentMonthKey);
 
-  const [monthlyBudgets, setMonthlyBudgets] = useState<Record<string, Budget>>(
-    {}
-  );
+  const [rawMonthlyBudgets, setRawMonthlyBudgets] = useState<
+    Record<string, Budget>
+  >({});
+  const [sixMonthTransactions, setSixMonthTransactions] = useState<
+    Transaction[]
+  >([]);
+  const [transactionsLoaded, setTransactionsLoaded] = useState<boolean>(false);
+  const syncedFingerprintsRef = useRef<Set<string>>(new Set());
   const [initialLoading, setInitialLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState<number>(0);
@@ -89,23 +100,47 @@ export default function LaporanAnggaranPage() {
   useEffect(() => {
     if (!user) return;
     setInitialLoading(true);
+    setTransactionsLoaded(false);
     setErrorMsg(null);
 
     const monthKeys = sixMonthOptions.map((o) => o.monthKey);
     const loadedSet = new Set<string>();
+    let txReady = false;
+
+    const maybeFinishLoading = () => {
+      if (loadedSet.size >= 1 && txReady) {
+        setInitialLoading(false);
+      }
+    };
+
+    const unsubTransactions = subscribeTransactionsForMonths(
+      user.uid,
+      monthKeys,
+      (items) => {
+        setSixMonthTransactions(items);
+        setTransactionsLoaded(true);
+        txReady = true;
+        maybeFinishLoading();
+      },
+      (err) => {
+        if (loadedSet.size === 0) {
+          setErrorMsg(err.message);
+          setInitialLoading(false);
+        }
+      }
+    );
+
     const unsubs = monthKeys.map((mKey) =>
       subscribeMonthlyBudget(
         user.uid,
         mKey,
         (nextBudget) => {
-          setMonthlyBudgets((prev) => ({ ...prev, [mKey]: nextBudget }));
+          setRawMonthlyBudgets((prev) => ({ ...prev, [mKey]: nextBudget }));
           loadedSet.add(mKey);
-          if (loadedSet.size >= 1) {
-            setInitialLoading(false);
-          }
+          maybeFinishLoading();
         },
         (err) => {
-          if (loadedSet.size === 0) {
+          if (loadedSet.size === 0 && !txReady) {
             setErrorMsg(err.message);
             setInitialLoading(false);
           }
@@ -114,14 +149,49 @@ export default function LaporanAnggaranPage() {
     );
 
     return () => {
+      unsubTransactions();
       for (const unsub of unsubs) {
         unsub();
       }
     };
   }, [user, sixMonthOptions, reloadTick]);
 
+  const monthlyBudgets = useMemo(() => {
+    const reconciled: Record<string, Budget> = {};
+    for (const opt of sixMonthOptions) {
+      const base =
+        rawMonthlyBudgets[opt.monthKey] || createEmptyBudget(opt.monthKey);
+      reconciled[opt.monthKey] = reconcileBudgetWithTransactions(
+        base,
+        sixMonthTransactions
+      );
+    }
+    return reconciled;
+  }, [sixMonthOptions, rawMonthlyBudgets, sixMonthTransactions]);
+
+  useEffect(() => {
+    if (!user || !transactionsLoaded) return;
+    for (const opt of sixMonthOptions) {
+      const stored = rawMonthlyBudgets[opt.monthKey];
+      const reconciled = monthlyBudgets[opt.monthKey];
+      if (!stored || !reconciled) continue;
+      void syncDriftedMonthlyBudgetIfNeeded(
+        user.uid,
+        stored,
+        reconciled,
+        syncedFingerprintsRef.current
+      );
+    }
+  }, [
+    user,
+    transactionsLoaded,
+    sixMonthOptions,
+    rawMonthlyBudgets,
+    monthlyBudgets,
+  ]);
+
   const isWaitingSelectedMonth =
-    initialLoading && !monthlyBudgets[selectedMonth];
+    initialLoading && (!rawMonthlyBudgets[selectedMonth] || !transactionsLoaded);
 
   const budget = useMemo(
     () => monthlyBudgets[selectedMonth] || createEmptyBudget(selectedMonth),

@@ -194,6 +194,47 @@ export function subscribeWalletMutations(
   );
 }
 
+/**
+ * Memantau seluruh transaksi pada daftar monthKey tertentu secara real-time
+ * agar rekap pengeluaran/pemasukan dan anggaran per kategori selalu sinkron
+ * dengan dokumen transaksi di Firestore.
+ */
+export function subscribeTransactionsForMonths(
+  uid: string,
+  monthKeys: string[],
+  onNext: (items: Transaction[]) => void,
+  onError: (err: Error) => void
+): () => void {
+  const uniqueMonths = Array.from(
+    new Set(monthKeys.filter((key) => /^\d{4}-\d{2}$/.test(key)))
+  );
+  if (uniqueMonths.length === 0) {
+    onNext([]);
+    return () => {};
+  }
+  if (!db) {
+    onError(new Error('Koneksi Cloud Firestore belum tersedia.'));
+    return () => {};
+  }
+
+  const q = query(
+    collection(db, 'users', uid, 'transactions'),
+    where('monthKey', 'in', uniqueMonths.slice(0, 30))
+  );
+
+  return onSnapshot(
+    q,
+    (snap) => {
+      onNext(snap.docs.map((d) => normalizeTransaction(d.id, d.data())));
+    },
+    (err) => {
+      onError(
+        new Error(err.message || 'Gagal memuat ringkasan transaksi bulanan.')
+      );
+    }
+  );
+}
+
 export async function recordTransaction(
   uid: string,
   input: CreateTransactionInput
