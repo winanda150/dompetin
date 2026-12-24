@@ -1,6 +1,6 @@
 # System Architecture - Dompetin
 
-> **Arsitektur Inti:** **Aplikasi Web Pengelolaan Keuangan Pribadi** (*Client-Side Single Page Application* di root `/`) berbasis **React 19 + TypeScript + Vite + Tailwind CSS** yang terhubung langsung ke **Firebase Authentication** dan **Cloud Firestore** dengan sinkronisasi *real-time* (`onSnapshot`), operasi saldo atomik (`runTransaction`), dukungan *offline-first* (`persistentLocalCache`), serta ekspor laporan **PDF** dan **Excel (`.xlsx`)** di sisi klien.
+> **Arsitektur Inti:** **Aplikasi Web Pengelolaan Keuangan Pribadi (v1.2.0)** (*Client-Side Single Page Application* di root `/`) berbasis **React 19 + TypeScript + Vite + Tailwind CSS** yang terhubung langsung ke **Firebase Authentication** dan **Cloud Firestore** dengan sinkronisasi *real-time* (`onSnapshot`), rekonsiliasi anggaran *real-time* + *auto-heal*, operasi saldo atomik (`runTransaction`), dukungan *offline-first* (`persistentLocalCache`), serta ekspor laporan **PDF** dan **Excel (`.xlsx`)** di sisi klien.
 
 ---
 
@@ -10,12 +10,12 @@
 | :--- | :--- | :--- |
 | **Bahasa Utama** | **TypeScript (`^5.7.3`)**, **HTML5**, **CSS3** | Logika aplikasi yang *type-safe*, struktur antarmuka semantik, dan tata letak responsif |
 | **Framework & Build** | **React (`^19.0.0`)** + **Vite (`^6.2.0`)** | Komponen UI modular, *lazy loading* halaman, dan kompilasi target `es2022` dengan *manual chunking* (`vendor`, `firebase`) |
-| **Styling & Ikon** | **Tailwind CSS (`^3.4.17`)** + **Material Symbols Outlined** | Sistem token tema *Crisp Emerald* (`tailwind.config.js`), tipografi Google Fonts, dan ikonografi terstandar |
+| **Styling & Ikon** | **Tailwind CSS (`^3.4.17`)** + **Material Symbols Outlined** | Sistem token tema *Crisp Emerald*, *custom scrollbar*, font lokal (`woff2`), dan ikonografi seragam (`smartphone` untuk E-Wallet) |
 | **Autentikasi** | **Firebase Authentication (`firebase ^11.4.0`)** | Login Email/Sandi (dengan opsi *Remember Session*), *Lupa Kata Sandi*, dan *Google OAuth 2.0 Sign-In* |
-| **Database & Sync** | **Cloud Firestore** + **IndexedDB Persistent Cache** | Penyimpanan dokumen *real-time* (`onSnapshot`), konsistensi atomik (`runTransaction`), dan cache multi-tab (`persistentMultipleTabManager`) |
-| **Ekspor Laporan** | **`write-excel-file` (`^4.1.21`)** + **CSS `@media print`** | Ekspor workbook Excel `.xlsx` 3 sheet dengan formula & ikon PNG (`favicon.svg`), serta cetak PDF A4 terstruktur |
+| **Database & Sync** | **Cloud Firestore** + **IndexedDB Persistent Cache** | Penyimpanan dokumen *real-time* (`onSnapshot`), konsistensi atomik (`runTransaction`), rekonsiliasi *auto-heal* anggaran, dan cache multi-tab (`persistentMultipleTabManager`) |
+| **Ekspor Laporan** | **`write-excel-file` (`^4.1.21`)** + **CSS `@media print`** | Ekspor workbook Excel `.xlsx` 3 sheet berformula & ikon monogram `D`, serta cetak PDF A4 terstruktur |
 | **Pengujian** | **Vitest (`^3.0.7`)**, **Testing Library React (`^16.3.3`)**, **jsdom (`^31.0.1`)** | Pengujian unit logika finansial dan pengujian integrasi alur 7 halaman SPA |
-| **Hosting & CI/CD** | **GitHub** + **Vercel** (`vercel.json`) | Repositori publik aman (`.gitignore` memblokir `.env*` & file konfigurasi privat Firebase) dengan SPA rewrite dan header keamanan |
+| **Hosting & CI/CD** | **GitHub** + **Vercel** (`https://dompetinn.vercel.app/`) | Repositori publik aman (`.gitignore` memblokir `.env*` & file konfigurasi privat Firebase) dengan SPA rewrite dan header keamanan (`vercel.json`) |
 
 ---
 
@@ -33,9 +33,9 @@
 ┌──────────────────────────────────────────────────────────────────────────┐
 │              State, Navigation & Real-Time Sync Layer                    │
 │  • AuthContext       - Auth Guard (onAuthStateChanged) & session control │
-│  • FinanceContext    - Real-time wallets, recent tx, budgets, goals,     │
-│                        offline banner, & toast queue                     │
-│  • NavigationContext - Single-URL SPA state di root `/` + pageParams     │
+│  • FinanceContext    - Real-time wallets, tx, reconciled budgets, goals  │
+│  • NavigationContext - Single-URL SPA + activeBottomNavPage + pageParams │
+│  • Budget Reconciler - Hitung ulang real-time dari transactions + heal   │
 │  • Schema Validators - Normalisasi & sanitasi dokumen Firestore          │
 │  • Local Cache       - persistentLocalCache + persistentMultipleTabMgr   │
 └───────────────────┬────────────────────────────────────┬─────────────────┘
@@ -47,8 +47,8 @@
 │  • Local vs Session Persistence    │ │  • users/{uid}/wallets            │
 │  • Google OAuth 2.0 Sign-In        │ │  • users/{uid}/transactions       │
 │  • Password Reset Email Flow       │ │  • users/{uid}/budgets/{YYYY-MM}  │
-│                                    │ │  • users/{uid}/savingGoals        │
-└────────────────────────────────────┘ └───────────────────────────────────┘
+└────────────────────────────────────┘ │  • users/{uid}/savingGoals        │
+                                       └───────────────────────────────────┘
 ```
 
 ---
@@ -56,35 +56,32 @@
 ## 3. Tanggung Jawab Tiap Lapisan (*Layers*)
 
 ### A. Presentation Layer & Adaptive Shell (`AppShell.tsx`)
-- **Single-URL SPA di Root `/`:** Seluruh perpindahan halaman dikelola di memori oleh `NavigationContext` tanpa mengubah path URL. `App.tsx` otomatis menormalisasi path non-`/` ke `/` dan memuat 5 halaman sekunder melalui `React.lazy` + `Suspense`.
+- **Single-URL SPA di Root `/`:** Seluruh perpindahan halaman dikelola di memori oleh `NavigationContext` tanpa mengubah path URL, termasuk `activeBottomNavPage` (mempertahankan status aktif tab navigasi bawah sebelumnya saat membuka *Target Tabungan*) dan `pageParams.walletId` (fokus otomatis dompet saat diklik dari Beranda). `App.tsx` otomatis menormalisasi path non-`/` ke `/` dan memuat 5 halaman sekunder melalui `React.lazy` + `Suspense`.
 - **Adaptive Navigation:**
-  - **Mobile & Tablet (`< 1024px`):** *Fixed Bottom Navigation Bar* 4 tab (*Beranda*, *Transaksi*, *Anggaran*, *Dompet*) yang dilindungi dengan `touch-none overscroll-y-contain` serta *event listener* non-pasif (`wheel` & `touchmove`) agar menggulir di atas navigasi bawah tidak menggeser konten utama.
-  - **Desktop (`≥ 1024px`):** *Fixed Left Sidebar* (`240px`, `w-60`) dengan 5 menu utama (termasuk *Target Tabungan*), *independent scroll* tanpa scrollbar terlihat (`.scrollbar-none`, `overscroll-y-contain`), dan blok logo **Dompetin** statis non-tautan.
+  - **Mobile & Tablet (`< 1024px`):** *Fixed Bottom Navigation Bar* 4 tab (**Beranda · Transaksi · Anggaran · Akun**) yang dilindungi dengan `touch-none overscroll-y-contain` serta *event listener* non-pasif (`wheel` & `touchmove`) agar menggulir di atas navigasi bawah tidak menggeser konten utama. *Dompet & Rekening* dan *Target Tabungan* diakses lewat kartu Beranda atau menu *Keuangan & Aset* di *Akun*.
+  - **Desktop (`≥ 1024px`):** *Fixed Left Sidebar* (`240px`, `w-60`) dengan 5 menu utama (*Beranda*, *Transaksi*, *Anggaran*, *Dompet*, *Target Tabungan*), blok profil pengguna yang dapat diklik untuk membuka halaman **Akun & Pengaturan**, *independent scroll* tanpa scrollbar terlihat (`.scrollbar-none`, `overscroll-y-contain`), dan blok logo **Dompetin** statis non-tautan.
   - **Layar Fokus:** Halaman *Catat Transaksi* dan *Masuk & Daftar* tampil tanpa navigasi utama agar bebas distraksi.
-- **Responsive Fluid Width & Ultrawide Cap:** Konten utama (`<main id="konten-utama">`) melebar penuh mengikuti layar mobile, tablet, dan desktop hingga batas nyaman `max-w-[1440px]` (`mx-auto`) untuk monitor *ultrawide* (`1920px+`).
-- **Active Tab Smooth Scroll:** Mengklik item navigasi yang sedang aktif di sidebar kiri maupun navigasi bawah menggulirkan kontainer konten kembali ke atas secara mulus (`behavior: 'smooth'`, otomatis `'auto'` saat `prefers-reduced-motion` aktif).
+- **Responsive Fluid Width & Ultrawide Cap:** Konten utama (`<main id="konten-utama">`) melebar penuh mengikuti layar mobile, tablet, dan desktop hingga batas nyaman `max-w-[1440px]` (`mx-auto`) untuk monitor *ultrawide*.
+- **Active Tab Smooth Scroll, Title & Scrollbar:** Mengklik item navigasi yang sedang aktif di sidebar kiri maupun navigasi bawah menggulirkan kontainer konten kembali ke atas secara mulus (`behavior: 'smooth'`, otomatis `'auto'` saat `prefers-reduced-motion` aktif). Judul tab browser memakai pemisah `-`, dan *custom scrollbar* Crisp Emerald (`thin`, dengan `prefers-contrast: more`) aktif di seluruh area gulir.
 
-### B. State, Context & Real-Time Sync Layer
-- **`AuthContext` (`src/context/AuthContext.tsx`):** Memantau `onAuthStateChanged`, menjalankan `ensureUserInitialized` untuk membuat profil/anggaran/dompet awal pengguna baru, serta mengelola persistensi sesi (`browserLocalPersistence` bila *Ingat sesi* aktif, atau `browserSessionPersistence` bila tidak).
-- **`FinanceContext` (`src/context/FinanceContext.tsx`):** Mengelola langganan *real-time* (`onSnapshot`) untuk `wallets`, 12 transaksi terbaru (`recentTransactions`), anggaran bulan berjalan & bulan sebelumnya (`currentBudget`, `previousBudget`), dan `savingGoals`, serta memantau status `navigator.onLine` untuk menampilkan banner *offline* dan antrean *toast* dengan pembersihan timer otomatis.
-- **Zero-Flicker Month Switching (`LaporanAnggaran`):** Berlangganan 6 bulan terakhir sekaligus ke dalam map `monthlyBudgets` sehingga perpindahan periode (`Des 2026`, `Nov 2026`, `Okt 2026`) berlangsung instan tanpa kedipan atau pembuatan ulang *listener*.
-- **Offline Persistence (`src/config/firebase.ts`):** Menggunakan API modern Firestore v11 `initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) })`, disertai dukungan emulator lokal opsional melalui `VITE_USE_FIREBASE_EMULATOR=true`.
+### B. State, Context, Budget Reconciliation & Real-Time Sync Layer
+- **`AuthContext` (`src/context/AuthContext.tsx`):** Memantau `onAuthStateChanged`, menjalankan `ensureUserInitialized` untuk membuat profil/anggaran/dompet awal pengguna baru, mengelola persistensi sesi (`browserLocalPersistence` vs `browserSessionPersistence`), serta membaca `providerData` untuk membedakan akun **Email & Sandi** vs **Google Sign-In** (mengontrol visibilitas *Atur Ulang Kata Sandi* di halaman *Akun*).
+- **`FinanceContext` (`src/context/FinanceContext.tsx`):** Mengelola langganan *real-time* (`onSnapshot`) untuk `wallets`, transaksi bulan aktif (`currentMonthTransactions`), `recentTransactions`, `currentBudget`, `previousBudget`, dan `savingGoals`, serta memantau status `navigator.onLine` untuk orkestrasi sinkronisasi latar belakang dan *toast*.
+- **Real-Time Budget Reconciliation & Auto-Heal (`src/services/budgetService.ts`):** `reconcileBudgetWithTransactions` menghitung ulang `totalSpent`, `totalIncome`, dan `categories[cat].spent` secara *real-time* dari koleksi `transactions` pada **Beranda**, **Laporan & Anggaran** (6 bulan), dan **Riwayat Transaksi** (termasuk ekspor Excel). Apabila terjadi selisih data (mis. pasca perubahan langsung dari Firebase Console), `syncDriftedMonthlyBudgetIfNeeded` otomatis menyelaraskan dokumen `budgets/{YYYY-MM}` di Firestore.
+- **Zero-Flicker Month Switching (`LaporanAnggaran`):** Berlangganan 6 bulan terakhir sekaligus ke dalam map `monthlyBudgets` sehingga perpindahan periode (`Des 2026`, `Nov 2026`, `Okt 2026`) berlangsung instan tanpa kedipan.
+- **Offline Persistence & Background Sync Queue (`src/config/firebase.ts`):** Menggunakan Firestore v11 `initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) })` bersama antrean mutasi lokal di IndexedDB. Saat perangkat *offline*, pencatatan transaksi, penambahan dompet, dan pembaruan lainnya disimpan ke penyimpanan lokal secara senyap di latar belakang (tanpa indikator antrean menunggu di UI), lalu otomatis dikirim ke Firebase dan dihapus dari antrean lokal setelah kembali *online*. Mendukung emulator lokal opsional melalui `VITE_USE_FIREBASE_EMULATOR=true`.
 
 ### C. Export Layer (PDF & Excel `.xlsx`)
 - **Ekspor PDF (`src/components/PrintableRecapReport.tsx` + `src/index.css`):**
   - Dirender tersembunyi di layar (`hidden print:flex`) dan dicetak via `window.print()` dengan `document.title` diset ke `Dompetin Rekap <Bulan Tahun>`.
-  - `@media print` mengatur `@page { size: A4 portrait; margin: 0; }` untuk menghilangkan header/footer bawaan browser (`localhost`, `1/1`), dengan kontainer `min-h-[296mm]` agar *footer* (`Dompetin - Pengelolaan Keuangan Pribadi` | `Halaman 1 dari 1`) menempel di tepi bawah 1 halaman penuh A4.
-  - Menyertakan zona waktu Indonesia dinamis (`WIB`/`WITA`/`WIT`), 3 kartu ringkasan arus kas, ringkasan arus per dompet, dan tabel 6 kolom bergaris pemisah vertikal.
+  - `@media print` mengatur `@page { size: A4 portrait; margin: 0; }` dengan `min-h-[296mm]` agar *footer* (`Dompetin - Pengelolaan Keuangan Pribadi` | `Halaman 1 dari 1`) menempel di tepi bawah 1 halaman penuh A4, lengkap dengan zona waktu Indonesia dinamis (`WIB`/`WITA`/`WIT`), 3 kartu ringkasan, arus per dompet, dan tabel 6 kolom bergaris pemisah vertikal.
 - **Ekspor Excel (`src/utils/exportRecap.ts`):**
   - Memuat `write-excel-file/browser` secara dinamis (*code-split*) dan merender `/favicon.svg` ke PNG `128×128` via `<canvas>` untuk disematkan pada kop sheet utama.
-  - Menghasilkan file **`Dompetin Rekap <Bulan Tahun>.xlsx`** berisi **3 sheet** tanpa baris terkunci (`stickyRowsCount` tidak dipakai agar gulir normal):
-    1. **`Transaksi`**: Kop 2 baris berikon `favicon.svg`, tabel header hijau `#005F49` dengan **AutoFilter**, nominal bertanda (`#,##0;-#,##0;0`), serta ringkasan bawah berbasis formula `=SUMIF(...)` dan penjumlahan selisih bersih.
-    2. **`Ringkasan Kategori`**: 6 kategori pengeluaran (beserta batas anggaran & realisasi) dan kategori pemasukan dengan formula `=C-D` (sisa anggaran) dan `=D/C` (persentase pemakaian).
-    3. **`Saldo Dompet`**: Daftar dompet/rekening dengan kalkulasi saldo awal & akhir periode, status aktif, serta baris `Total Kekayaan Likuid` berbasis formula `=SUM(...)`.
+  - Menghasilkan **`Dompetin Rekap <Bulan Tahun>.xlsx`** berisi **3 sheet** tanpa baris terkunci: `Transaksi` (kop 2 baris berikon, AutoFilter, nominal bertanda, formula `=SUMIF(...)`), `Ringkasan Kategori` (`=C-D`, `=D/C`), dan `Saldo Dompet` (`=SUM(...)`), disertai sanitasi OWASP *Spreadsheet Formula Injection* (`sanitizeSpreadsheetText`).
 
 ### D. Security & Data Integrity Layer
 - **Firestore Security Rules (`firestore.rules`):** Isolasi ketat berbasis `request.auth.uid == userId`, validasi skema field wajib & `hasOnly`, rentang integer Rupiah (`-10^12..10^12` atau `1..10^12`), imutabilitas `uid`/`createdAt`, larangan penghapusan dokumen profil, serta aturan *default deny* untuk seluruh path lain.
-- **Atomic Consistency (`runTransaction`):** Seluruh mutasi keuangan (*catat/edit/hapus transaksi*, *pindah saldo*, *setor tabungan*, *simpan batas anggaran*, *inisialisasi pengguna*) dijalankan melalui `runTransaction` agar saldo dan anggaran tidak pernah selisih.
+- **Atomic Consistency (`runTransaction`):** Seluruh mutasi keuangan (*catat/edit/hapus transaksi*, *pindah saldo*, *setor tabungan*, *simpan batas anggaran*, *auto-heal budget*, *inisialisasi pengguna*) dijalankan melalui `runTransaction` agar saldo dan anggaran tidak pernah selisih.
 - **Client Schema Normalization (`src/services/schemaValidators.ts`):** Memvalidasi dan menormalkan seluruh dokumen mentah Firestore sebelum masuk ke state React.
 
 ---
@@ -94,54 +91,27 @@
 ```text
 dompetin/
 ├── public/
-│   └── favicon.svg                 # Ikon resmi Dompetin (dipakai di tab, UI, PDF, & Excel)
+│   ├── favicon.ico                 # Multi-size icon (16x16, 32x32, 48x48)
+│   ├── favicon.svg                 # Logo resmi Dompetin monogram D (UI, PDF, & Excel)
+│   ├── apple-touch-icon.png        # Ikon layar utama iOS (180x180)
+│   ├── icon-192.png / icon-512.png # Ikon PWA manifest.webmanifest
+│   ├── og-image.png                # Preview tautan media sosial (1200x630)
+│   └── fonts/                      # Font lokal preload (Plus Jakarta Sans, Instrument Sans, Spline Sans Mono, Material Symbols)
 ├── docs/                           # Dokumentasi produk, UX, desain, database, & arsitektur
+├── releases/                       # Catatan rilis versi (v1.0.0.md, v1.1.0.md)
 ├── src/
 │   ├── App.tsx                     # Root AuthGate, lazy-loading 5 halaman, & normalisasi path `/`
 │   ├── main.tsx                    # Entry point React 19
-│   ├── index.css                   # Token CSS variables, @layer components ikon, & @media print
-│   ├── assets/
-│   │   └── ilustrasi-dompetin.webp # Ilustrasi target tabungan
-│   ├── config/
-│   │   └── firebase.ts             # Inisialisasi Firebase Auth, Firestore Persistent Cache, & Emulator
-│   ├── types/
-│   │   └── finance.ts              # Tipe domain (UserProfile, Wallet, Transaction, Budget, SavingGoal)
-│   ├── context/
-│   │   ├── AuthContext.tsx         # State autentikasi, persistensi sesi, & aksi auth
-│   │   ├── FinanceContext.tsx      # Real-time listeners, status offline, toast queue, & mutasi data
-│   │   └── NavigationContext.tsx   # State navigasi SPA root `/` & parameter antar halaman
-│   ├── services/
-│   │   ├── authService.ts          # Email/Sandi, Remember Session, Google Sign-In, Reset Sandi, Init User
-│   │   ├── walletService.ts        # Subscribe dompet, tambah/hapus dompet, & transfer atomik
-│   │   ├── transactionService.ts   # Pagination 10/halaman, mutasi per dompet, & CRUD atomik
-│   │   ├── budgetService.ts        # Subscribe & simpan batas anggaran bulanan atomik
-│   │   ├── goalService.ts          # Subscribe target, buat target, & setoran tabungan atomik
-│   │   └── schemaValidators.ts     # Normalisasi & validasi payload dokumen Firestore
-│   ├── utils/
-│   │   ├── formatCurrency.ts       # Format Rupiah, tanda +/-, status anggaran, & validasi nominal
-│   │   ├── dateGrouping.ts         # monthKey/dateKey lokal, label bulan/tanggal, & grouping harian
-│   │   ├── exportRecap.ts          # Generator Excel (.xlsx) 3 sheet dengan formula & ikon PNG
-│   │   └── __tests__/
-│   │       └── financeLogic.test.ts # 10 unit test logika finansial & tanggal
-│   ├── components/
-│   │   ├── AppShell.tsx            # Shell responsif (Sidebar, Bottom Nav, Scroll Lock, ToastViewport)
-│   │   ├── DompetinLogo.tsx        # Komponen logo resmi berbasis /favicon.svg
-│   │   ├── Icon.tsx                # Pembungkus Material Symbols Outlined
-│   │   ├── ModalDialog.tsx         # Modal berbasis native <dialog> (Bottom Sheet mobile / Dialog desktop)
-│   │   ├── TransactionRow.tsx      # Baris transaksi kronologis seragam
-│   │   ├── GoalDepositModal.tsx    # Modal setoran cepat target tabungan
-│   │   ├── PrintableRecapReport.tsx # Template cetak PDF A4 sesuai desain Stitch
-│   │   └── DataStateViews.tsx      # Komponen EmptyStateCard & ErrorStateCard
-│   ├── pages/
-│   │   ├── MasukDaftar/index.tsx   # Login, Daftar (+ Terms/Privacy modal), & Lupa Kata Sandi
-│   │   ├── Beranda/index.tsx       # Dashboard, toggle privasi saldo hero, dompet, anggaran, & target
-│   │   ├── CatatTransaksi/index.tsx # Form fokus <5 detik + kartu Ringkasan Transaksi
-│   │   ├── RiwayatTransaksi/index.tsx # Filter, pencarian, pagination, edit/hapus, & Ekspor PDF/Excel
-│   │   ├── LaporanAnggaran/index.tsx # Arus kas 3 bulan, Tren Arus Kas 3/6 bulan, & Atur Anggaran
-│   │   ├── DompetRekening/index.tsx # Ringkasan dompet, Empty State, Mutasi, Pindah Saldo, & Tambah
-│   │   └── TargetTabungan/index.tsx # Ringkasan tabungan, kartu target, Setor, & Buat Target Baru
-│   └── __tests__/
-│       └── appFlows.integration.test.tsx # 3 integration test alur 7 halaman SPA
+│   ├── index.css                   # Token CSS variables, @layer ikon, custom scrollbar, & @media print
+│   ├── assets/ilustrasi-dompetin.webp
+│   ├── config/firebase.ts          # Inisialisasi Firebase Auth, Firestore Persistent Cache, & Emulator
+│   ├── types/finance.ts            # Tipe domain & konstanta (WALLET_TYPE_ICONS.ewallet = 'smartphone')
+│   ├── context/                    # AuthContext, FinanceContext, NavigationContext
+│   ├── services/                   # authService, userProfileInit, walletService, transactionService, budgetService, goalService, schemaValidators
+│   ├── utils/                      # formatCurrency, dateGrouping, exportRecap, & financeLogic.test.ts
+│   ├── components/                 # AppShell, DompetinLogo, Icon, ModalDialog, TransactionRow, GoalDepositModal, PrintableRecapReport, DataStateViews
+│   ├── pages/                      # MasukDaftar, Beranda, CatatTransaksi, RiwayatTransaksi, LaporanAnggaran, DompetRekening, TargetTabungan, Akun
+│   └── __tests__/appFlows.integration.test.tsx
 ├── .gitignore                      # Memblokir .env*, .vscode/, file konfigurasi/rules Firebase privat, & artefak lokal
 ├── tailwind.config.js              # Definisi token tema Crisp Emerald
 ├── vercel.json                     # SPA rewrite ke /index.html & security headers
@@ -153,15 +123,10 @@ dompetin/
 ## 5. Pengujian, Performa & Deployment
 
 ### Strategi Pengujian (`npm test`)
-- **`src/utils/__tests__/financeLogic.test.ts` (10 test):** Memverifikasi format Rupiah & tanda `+/-`, parsing input nominal, ambang batas status anggaran (`Aman`, `Mendekati batas` ≥ 85%, `Melewati batas` ≥ 100%, `Tanpa batas`), kalkulasi selisih arus kas, validasi transfer, `monthKey` lokal, dan pengelompokan tanggal.
-- **`src/__tests__/appFlows.integration.test.tsx` (3 test):** Menguji tampilan awal *Masuk & Daftar* + alur *Lupa Kata Sandi*, kondisi *Dompet Kosong* (`0 Dompet`, tombol *Pindah saldo* nonaktif), serta alur penuh 7 halaman SPA di `/` tanpa mengubah URL path.
+- **`src/utils/__tests__/financeLogic.test.ts`:** Memverifikasi format Rupiah & tanda `+/-`, parsing input nominal, ambang batas status anggaran (`Aman`, `Mendekati batas` ≥ 85%, `Melewati batas` ≥ 100%, `Tanpa batas`), kalkulasi selisih arus kas, validasi transfer, `monthKey` lokal, dan pengelompokan tanggal.
+- **`src/__tests__/appFlows.integration.test.tsx`:** Menguji tampilan awal *Masuk & Daftar* + alur *Lupa Kata Sandi*, kondisi *Dompet Kosong* (`0 Dompet`, tombol *Pindah saldo* nonaktif), serta alur penuh 8 halaman SPA (termasuk *Akun*) di `/` tanpa mengubah URL path.
 
-### Optimasi Performa
-1. **Code Splitting:** 5 halaman sekunder dimuat secara *lazy* (`React.lazy`), library `write-excel-file/browser` hanya diunduh saat pengguna memilih **Ekspor Excel**, dan `vite.config.ts` memisahkan *chunk* `vendor` (`react`, `react-dom`) serta `firebase`.
-2. **Query Terindeks & Pagination:** `RiwayatTransaksi` memuat **10 transaksi per halaman** (`limit(11)` untuk deteksi `hasMore`) dengan *cursor* `startAfter`, sementara `Beranda` hanya mengambil 12 transaksi terbaru.
-3. **Validasi Client-Side:** Mencegah permintaan jaringan untuk nominal `≤ 0`, pindah saldo ke dompet yang sama, saldo sumber tidak mencukupi, atau form daftar sebelum menyetujui *Terms of Service & Privacy Policy*.
-
-### Deployment & Privasi Repositori (GitHub + Vercel)
-1. **Keamanan Repositori Publik:** `.gitignore` memblokir `.env`, `.env.*`, `.vscode/`, serta file konfigurasi Firebase privat (`.firebase/`, `.firebaserc`, `firebase.json`, `firestore.rules`, `firestore.indexes.json`) agar kredensial, konfigurasi lokal, dan aturan proyek pribadi tidak ikut terpublikasi ke GitHub.
-2. **Publikasi via Vercel:** Konfigurasi `vercel.json` menyediakan *rewrite* semua rute ke `/index.html` serta header keamanan (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`). Variabel `VITE_FIREBASE_*` diisi langsung di *Environment Variables* Vercel.
-3. **Authorized Domains:** Daftarkan domain produksi di **Firebase Console → Authentication → Settings → Authorized domains** agar *Google Sign-In* dan email *Reset Kata Sandi* berjalan normal.
+### Optimasi Performa & Deployment
+1. **Code Splitting:** 5 halaman sekunder dimuat secara *lazy* (`React.lazy`), library `write-excel-file/browser` hanya diunduh saat memilih **Ekspor Excel**, dan `vite.config.ts` memisahkan *chunk* `vendor` (`react`, `react-dom`) serta `firebase`.
+2. **Query Terindeks & Pagination:** `RiwayatTransaksi` memuat **10 transaksi per halaman** (`limit(11)` untuk deteksi `hasMore`) dengan *cursor* `startAfter`.
+3. **Publikasi via Vercel:** Konfigurasi `vercel.json` menyediakan *rewrite* semua rute ke `/index.html` serta header keamanan (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: DENY`). Variabel `VITE_FIREBASE_*` diisi langsung di *Environment Variables* Vercel.

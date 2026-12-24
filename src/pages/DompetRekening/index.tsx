@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { DompetinLogoIcon } from '../../components/DompetinLogo';
 import { ErrorStateCard } from '../../components/DataStateViews';
 import { Icon } from '../../components/Icon';
 import { ModalDialog } from '../../components/ModalDialog';
+import { SelectInput } from '../../components/SelectInput';
 import { useAuth } from '../../context/AuthContext';
 import { useFinance } from '../../context/FinanceContext';
 import { useAppNavigation } from '../../context/NavigationContext';
 import { subscribeWalletMutations } from '../../services/transactionService';
+import { mergeTransactionsWithPending } from '../../services/offlineQueue';
 import {
   WALLET_TYPE_ICONS,
   type Transaction,
@@ -90,9 +91,10 @@ function getMutationRowView(tx: Transaction, walletId: string) {
 
 export default function DompetRekeningPage() {
   const { user } = useAuth();
-  const { navigateTo, pageParams } = useAppNavigation();
+  const { navigateTo, goBack, pageParams } = useAppNavigation();
   const {
     wallets,
+    pendingOps,
     loadingData,
     dataError,
     retryListeners,
@@ -185,6 +187,17 @@ export default function DompetRekeningPage() {
     };
   }, [user, selectedWallet]);
 
+  const effectiveDetailMutations = useMemo(() => {
+    if (!selectedWallet) return [];
+    return mergeTransactionsWithPending(detailMutations, pendingOps)
+      .filter(
+        (tx) =>
+          tx.walletId === selectedWallet.id ||
+          tx.targetWalletId === selectedWallet.id
+      )
+      .slice(0, 15);
+  }, [detailMutations, pendingOps, selectedWallet]);
+
   const totals = useMemo(() => {
     let totalAll = 0;
     let totalBank = 0;
@@ -237,7 +250,14 @@ export default function DompetRekeningPage() {
       {/* Header Kontekstual: Mobile, Tablet, dan Desktop */}
       <header className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 items-center gap-2 sm:gap-2.5 lg:hidden">
-          <DompetinLogoIcon size={40} className="h-9 w-9 sm:h-10 sm:w-10" />
+          <button
+            type="button"
+            onClick={goBack}
+            aria-label="Kembali"
+            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-outline-variant/40 bg-surface-container-lowest text-on-surface-variant transition-colors duration-state ease-state hover:bg-surface-variant"
+          >
+            <Icon name="arrow_back" size={20} />
+          </button>
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-label-sm text-on-surface-variant">
               {wallets.length} Dompet Aktif
@@ -633,7 +653,7 @@ export default function DompetRekeningPage() {
                   >
                     {detailError}
                   </p>
-                ) : detailMutations.length === 0 ? (
+                ) : effectiveDetailMutations.length === 0 ? (
                   <div className="rounded-lg bg-surface-container-low p-6 text-center">
                     <p className="font-display text-title-md text-on-surface">
                       Belum ada mutasi di dompet ini
@@ -645,7 +665,7 @@ export default function DompetRekeningPage() {
                   </div>
                 ) : (
                   <ul className="max-h-[320px] divide-y divide-outline-variant/30 overflow-y-auto pr-1">
-                    {detailMutations.map((tx) => {
+                    {effectiveDetailMutations.map((tx) => {
                       const row = getMutationRowView(tx, selectedWallet.id);
                       return (
                         <li
@@ -993,7 +1013,7 @@ function TransferBalanceModal({
           >
             Dari Dompet
           </label>
-          <select
+          <SelectInput
             id="transfer-from"
             value={fromWalletId}
             onChange={(e) => {
@@ -1005,14 +1025,14 @@ function TransferBalanceModal({
               }
               if (errorMsg) setErrorMsg(null);
             }}
-            className="min-h-[44px] w-full rounded-lg border border-outline-variant/60 bg-surface px-3.5 py-2.5 text-body-md text-on-surface focus:border-primary focus:outline-none"
+            className="min-h-[44px] w-full rounded-lg border border-outline-variant/60 bg-surface pl-3.5 py-2.5 text-body-md text-on-surface focus:border-primary focus:outline-none"
           >
             {wallets.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name} ({formatRupiah(w.balance)})
               </option>
             ))}
-          </select>
+          </SelectInput>
         </div>
 
         <div>
@@ -1022,21 +1042,21 @@ function TransferBalanceModal({
           >
             Ke Dompet
           </label>
-          <select
+          <SelectInput
             id="transfer-to"
             value={toWalletId}
             onChange={(e) => {
               setToWalletId(e.target.value);
               if (errorMsg) setErrorMsg(null);
             }}
-            className="min-h-[44px] w-full rounded-lg border border-outline-variant/60 bg-surface px-3.5 py-2.5 text-body-md text-on-surface focus:border-primary focus:outline-none"
+            className="min-h-[44px] w-full rounded-lg border border-outline-variant/60 bg-surface pl-3.5 py-2.5 text-body-md text-on-surface focus:border-primary focus:outline-none"
           >
             {wallets.map((w) => (
               <option key={w.id} value={w.id}>
                 {w.name} ({formatRupiah(w.balance)})
               </option>
             ))}
-          </select>
+          </SelectInput>
         </div>
 
         <div>
@@ -1127,10 +1147,20 @@ function WalletMutationModal({
   onClose: () => void;
 }) {
   const { user } = useAuth();
+  const { pendingOps } = useFinance();
   const { navigateTo } = useAppNavigation();
   const [mutations, setMutations] = useState<Transaction[]>([]);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const effectiveMutations = useMemo(() => {
+    if (!wallet) return [];
+    return mergeTransactionsWithPending(mutations, pendingOps)
+      .filter(
+        (tx) => tx.walletId === wallet.id || tx.targetWalletId === wallet.id
+      )
+      .slice(0, 15);
+  }, [mutations, pendingOps, wallet]);
 
   useEffect(() => {
     if (!wallet || !user) return;
@@ -1186,7 +1216,7 @@ function WalletMutationModal({
           >
             {errorMsg}
           </p>
-        ) : mutations.length === 0 ? (
+        ) : effectiveMutations.length === 0 ? (
           <div className="rounded-lg bg-surface-container-low p-6 text-center">
             <p className="font-display text-title-md text-on-surface">
               Belum ada mutasi di dompet ini
@@ -1198,7 +1228,7 @@ function WalletMutationModal({
           </div>
         ) : (
           <ul className="max-h-[280px] divide-y divide-outline-variant/30 overflow-y-auto pr-1">
-            {mutations.map((tx) => {
+            {effectiveMutations.map((tx) => {
               const row = getMutationRowView(tx, wallet.id);
               return (
                 <li

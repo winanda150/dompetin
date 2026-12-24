@@ -79,6 +79,10 @@ export async function createWallet(
   }
 
   const now = Timestamp.now();
+  const createdTimestamp =
+    input.createdAt instanceof Date && !Number.isNaN(input.createdAt.getTime())
+      ? Timestamp.fromDate(input.createdAt)
+      : now;
 
   const payload: Record<string, unknown> = {
     name: cleanName,
@@ -86,7 +90,7 @@ export async function createWallet(
     accountMask: cleanMask,
     balance: rawInitial,
     isActive: true,
-    createdAt: now,
+    createdAt: createdTimestamp,
     updatedAt: now,
   };
 
@@ -137,6 +141,10 @@ export async function transferWalletBalance(
   }
   const occurredTimestamp = Timestamp.fromDate(occurredDate);
   const now = Timestamp.now();
+  const createdTimestamp =
+    input.createdAt instanceof Date && !Number.isNaN(input.createdAt.getTime())
+      ? Timestamp.fromDate(input.createdAt)
+      : now;
   const monthKey = toLocalMonthKey(occurredDate);
 
   await runTransaction(firestore, async (tx) => {
@@ -185,7 +193,7 @@ export async function transferWalletBalance(
       note: cleanNote || fallbackNote,
       occurredAt: occurredTimestamp,
       monthKey,
-      createdAt: now,
+      createdAt: createdTimestamp,
     });
   });
 }

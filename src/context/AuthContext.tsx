@@ -132,6 +132,8 @@ interface AuthContextValue {
   }) => Promise<void>;
   signInGoogle: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
+  updateDisplayName: (displayName: string) => Promise<string>;
+  syncDisplayNameLocally?: (displayName: string) => void;
   signOutUser: () => Promise<void>;
 }
 
@@ -173,35 +175,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return;
           }
 
+          let resolvedProfile: UserProfile;
           try {
-            const profile = await svc.ensureUserInitialized(firebaseUser, {
+            resolvedProfile = await svc.ensureUserInitialized(firebaseUser, {
               createDefaultWallet: false,
             });
-            if (!cancelled) {
-              setUser(profile);
+          } catch {
+            resolvedProfile = {
+              uid: firebaseUser.uid,
+              displayName: (
+                firebaseUser.displayName ||
+                firebaseUser.email?.split('@')[0] ||
+                'Pengguna Dompetin'
+              ).slice(0, 120),
+              email: firebaseUser.email || '',
+              currency: 'IDR',
+              authProvider:
+                firebaseUser.providerData[0]?.providerId === 'google.com'
+                  ? 'google.com'
+                  : 'password',
+              createdAt: new Date(),
+            };
+          }
+
+          try {
+            const { listPendingOfflineOps } = await import(
+              '../services/offlineQueue'
+            );
+            const pending = await listPendingOfflineOps(firebaseUser.uid);
+            for (const op of pending) {
+              if (op.payload.kind === 'updateDisplayName') {
+                resolvedProfile = {
+                  ...resolvedProfile,
+                  displayName: op.payload.displayName,
+                };
+              }
             }
           } catch {
-            if (!cancelled) {
-              setUser({
-                uid: firebaseUser.uid,
-                displayName: (
-                  firebaseUser.displayName ||
-                  firebaseUser.email?.split('@')[0] ||
-                  'Pengguna Dompetin'
-                ).slice(0, 120),
-                email: firebaseUser.email || '',
-                currency: 'IDR',
-                authProvider:
-                  firebaseUser.providerData[0]?.providerId === 'google.com'
-                    ? 'google.com'
-                    : 'password',
-                createdAt: new Date(),
-              });
-            }
-          } finally {
-            if (!cancelled) {
-              setLoading(false);
-            }
+            // Abaikan jika IndexedDB belum siap
+          }
+
+          if (!cancelled) {
+            setUser(resolvedProfile);
+            setLoading(false);
           }
         });
       });
@@ -271,7 +287,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await svc.sendPasswordReset(email);
   }, []);
 
+  const updateDisplayName = useCallback(
+    async (displayName: string): Promise<string> => {
+      if (!user) {
+        throw new Error('Silakan masuk terlebih dulu.');
+      }
+      const cleanName = displayName.trim();
+      if (!cleanName) {
+        throw new Error('Nama lengkap tidak boleh kosong.');
+      }
+      if (cleanName.length > 120) {
+        throw new Error('Nama lengkap maksimal 120 karakter.');
+      }
+
+      const { enqueueOfflineOp, isOfflineNetworkError } = await import(
+        '../services/offlineQueue'
+      );
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        await enqueueOfflineOp(user.uid, {
+          kind: 'updateDisplayName',
+          displayName: cleanName,
+        });
+        setUser((prev) =>
+          prev ? { ...prev, displayName: cleanName } : prev
+        );
+        return cleanName;
+      }
+
+      try {
+        const svc = await loadAuthService();
+        const savedName = await svc.updateUserDisplayName(user.uid, cleanName);
+        setUser((prev) =>
+          prev ? { ...prev, displayName: savedName } : prev
+        );
+        return savedName;
+      } catch (err) {
+        if (isOfflineNetworkError(err)) {
+          await enqueueOfflineOp(user.uid, {
+            kind: 'updateDisplayName',
+            displayName: cleanName,
+          });
+          setUser((prev) =>
+            prev ? { ...prev, displayName: cleanName } : prev
+          );
+          return cleanName;
+        }
+        throw err;
+      }
+    },
+    [user]
+  );
+
+  const syncDisplayNameLocally = useCallback((displayName: string) => {
+    setUser((prev) => (prev ? { ...prev, displayName } : prev));
+  }, []);
+
   const signOutUser = useCallback(async () => {
+    const currentUid = user?.uid;
     clearSavedAuthHint();
     setUser(null);
     // Tunggu siklus unmount AuthenticatedWorkspace agar seluruh listener
@@ -279,9 +352,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await new Promise<void>((resolve) => {
       setTimeout(resolve, 0);
     });
-    const svc = await loadAuthService();
+    const [{ clearOfflineQueue }, svc] = await Promise.all([
+      import('../services/offlineQueue'),
+      loadAuthService(),
+    ]);
+    await clearOfflineQueue(currentUid);
     await svc.logoutFirebaseUser();
-  }, []);
+  }, [user?.uid]);
 
   const value = useMemo<AuthContextValue>(
     () => ({
@@ -292,6 +369,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signUpEmail,
       signInGoogle,
       resetPassword,
+      updateDisplayName,
+      syncDisplayNameLocally,
       signOutUser,
     }),
     [
@@ -301,6 +380,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signUpEmail,
       signInGoogle,
       resetPassword,
+      updateDisplayName,
+      syncDisplayNameLocally,
       signOutUser,
     ]
   );

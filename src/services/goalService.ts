@@ -75,13 +75,17 @@ export async function createSavingGoal(
   }
 
   const now = Timestamp.now();
+  const createdTimestamp =
+    input.createdAt instanceof Date && !Number.isNaN(input.createdAt.getTime())
+      ? Timestamp.fromDate(input.createdAt)
+      : now;
   const ref = await addDoc(collection(db, 'users', uid, 'savingGoals'), {
     title: cleanTitle,
     targetAmount: Math.round(input.targetAmount),
     currentAmount: 0,
     deadlineLabel: cleanDeadline,
     icon: cleanIcon,
-    createdAt: now,
+    createdAt: createdTimestamp,
     updatedAt: now,
   });
 

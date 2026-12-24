@@ -7,11 +7,13 @@ import {
 } from 'react';
 import { DompetinLogoIcon } from '../../components/DompetinLogo';
 import { Icon } from '../../components/Icon';
-import { ModalDialog } from '../../components/ModalDialog';
+import {
+  LegalDocumentModal,
+  type LegalDocType,
+} from '../../components/LegalDocumentModal';
 import { useAuth } from '../../context/AuthContext';
 
 type AuthCardState = 'login' | 'register' | 'forgot' | 'reset-sent';
-type LegalDocType = 'terms' | 'privacy';
 type SubmittingAction = 'login' | 'register' | 'google' | 'reset' | 'resend' | null;
 
 function ErrorAlert({ message }: { message: string | null }) {
@@ -853,55 +855,15 @@ export default function MasukDaftarPage() {
         {trustFooter}
       </footer>
 
-      <ModalDialog
-        open={legalModal !== null}
+      <LegalDocumentModal
+        type={legalModal}
         onClose={() => setLegalModal(null)}
-        title={
-          legalModal === 'terms' ? 'Syarat & Ketentuan' : 'Kebijakan Privasi'
-        }
-        subtitle="Dompetin"
-      >
-        {legalModal === 'terms' ? (
-          <div className="space-y-3 text-body-md text-on-surface-variant">
-            <p>
-              Dompetin adalah layanan pencatatan keuangan pribadi untuk membantu
-              Anda memantau saldo dompet, arus kas, anggaran bulanan, dan target
-              tabungan secara real-time.
-            </p>
-            <p>
-              Dengan membuat akun, Anda bertanggung jawab menjaga kerahasiaan
-              kredensial akun dan menggunakan layanan sesuai ketentuan
-              penyimpanan data Firebase.
-            </p>
-          </div>
-        ) : (
-          <div className="space-y-3 text-body-md text-on-surface-variant">
-            <p>
-              Dompetin mengumpulkan nama, alamat email, dan data pencatatan
-              keuangan pribadi yang Anda masukkan untuk menyinkronkan saldo
-              serta anggaran lintas perangkat.
-            </p>
-            <p>
-              Data Anda disimpan secara privat di Firebase Authentication dan
-              Cloud Firestore dengan isolasi akses per pengguna dan tidak
-              dibagikan ke pihak ketiga.
-            </p>
-          </div>
-        )}
-        <div className="mt-5 flex">
-          <button
-            type="button"
-            onClick={() => {
-              setAcceptedLegal(true);
-              if (errorMsg) setErrorMsg(null);
-              setLegalModal(null);
-            }}
-            className="min-h-[44px] w-full rounded-md bg-primary px-4 py-2.5 text-label-lg text-primary-on transition-colors duration-state ease-state hover:bg-primary-container"
-          >
-            Setuju &amp; Tutup
-          </button>
-        </div>
-      </ModalDialog>
+        acceptLabel="Setuju & Tutup"
+        onAccept={() => {
+          setAcceptedLegal(true);
+          if (errorMsg) setErrorMsg(null);
+        }}
+      />
     </div>
   );
 }

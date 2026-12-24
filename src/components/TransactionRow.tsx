@@ -121,7 +121,7 @@ export function TransactionRow({
         <button
           type="button"
           onClick={() => onSelect(transaction)}
-          className="flex w-full items-center justify-between gap-3 rounded-lg px-1 py-3.5 text-left transition-colors duration-state ease-state hover:bg-surface-container-low/70 sm:py-3 lg:grid lg:grid-cols-12 lg:gap-4 lg:px-2"
+          className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors duration-state ease-state hover:bg-surface-container-low/80 sm:-mx-3 sm:w-[calc(100%+1.5rem)] sm:rounded-lg sm:px-3 sm:py-3 lg:grid lg:grid-cols-12 lg:gap-4"
         >
           {historyContent}
         </button>

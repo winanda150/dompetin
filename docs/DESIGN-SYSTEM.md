@@ -1,6 +1,6 @@
 ---
 name: "Dompetin - Crisp Emerald"
-description: "Sistem desain modern, bersih, dan ramah untuk aplikasi pencatatan keuangan pribadi Dompetin di perangkat mobile, tablet, desktop, serta output ekspor PDF dan Excel."
+description: "Sistem desain modern, bersih, dan ramah untuk aplikasi pencatatan keuangan pribadi Dompetin (v1.2.0) di perangkat mobile, tablet, desktop, serta output ekspor PDF dan Excel."
 ---
 
 ## Overview
@@ -9,10 +9,11 @@ Dompetin dirancang untuk membuat pencatatan keuangan pribadi terasa ringan, tena
 
 Target penggunanya adalah mahasiswa (usia 18+) maupun pekerja muda di Indonesia yang ingin mencatat pemasukan dan pengeluaran harian di bawah 5 detik, memantau rekening bank, e-wallet, dan uang tunai sekaligus, serta menjaga batas anggaran dan target tabungan tanpa merasa terbebani.
 
-## Brand Identity & Logo
+## Brand Identity & Logo (v1.2.0)
 
-- **Ikon Resmi:** Menggunakan aset vektor tunggal `public/favicon.svg` (kotak membulat `#005F49` dengan siluet dompet putih dan kancing aksen amber `#FE932C`) yang dirender melalui komponen `DompetinLogoIcon` (`src/components/DompetinLogo.tsx`) tanpa border atau tambahan `rounded-*` CSS agar bentuk aslinya selalu konsisten.
-- **Konsistensi Ekspor:** File `favicon.svg` yang sama digunakan di tab browser, halaman *Masuk & Daftar*, header mobile, sidebar desktop, kop dokumen **Ekspor PDF**, dan disematkan sebagai PNG `128×128` pada kop sheet `Transaksi` di **Ekspor Excel (`.xlsx`)**.
+- **Logo Resmi Monogram `D`:** Menggunakan aset vektor tunggal `public/favicon.svg` (`images/logo_dompetin_mark.svg` di proyek Stitch) berbentuk monogram `D` hijau zamrud (`#006B4E` / `#005A41` / `#005C43` / `#003E2D`) dengan aksen koin dan kancing amber (`#F7941D`), dirender melalui komponen `DompetinLogoIcon` (`src/components/DompetinLogo.tsx`) tanpa border atau tambahan `rounded-*` CSS agar bentuk aslinya selalu konsisten.
+- **Wadah Kontras Panel Gelap:** Pada panel hijau tua (`#005F49`) di halaman *Masuk & Daftar* (Tablet & Desktop), logo ditempatkan dalam wadah putih bersih (`bg-surface-container-lowest rounded-md p-1.5`) agar kontras tetap jelas.
+- **Konsistensi Lintas Permukaan & Ekspor:** Aset logo yang sama digunakan pada tab browser (`favicon.ico`, `favicon.svg`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `og-image.png`), halaman *Masuk & Daftar*, header mobile/tablet, sidebar desktop, kop dokumen **Ekspor PDF A4**, dan disematkan sebagai PNG `128×128` pada kop sheet `Transaksi` di **Ekspor Excel (`.xlsx`)**.
 
 ## Colors
 
@@ -103,7 +104,7 @@ colors:
 
 ## Typography
 
-Sistem tipografi dimuat lewat Google Fonts di `index.html`:
+Sistem tipografi dimuat secara lokal via `@font-face` (`public/fonts/*.woff2`) di `src/index.css`:
 - **Plus Jakarta Sans** (`600;700`) untuk judul halaman, judul kartu, dan nominal saldo utama (`font-display`).
 - **Instrument Sans** (`400;500;600;700`) untuk teks isi, label antarmuka, tombol, serta header tabel ekspor PDF (`font-sans`).
 - **Spline Sans Mono** (`500;600`) untuk nominal transaksi dan angka perbandingan dengan `tabular-nums` (`font-mono`).
@@ -178,14 +179,16 @@ typography:
     letterSpacing: 0px
 ```
 
-## Layout, Breakpoints & Spacing
+## Layout, Breakpoints, Navigation & Spacing
 
 Dompetin menerapkan pendekatan **Fluid Responsive + Ultrawide Cap** dengan skala kelipatan 4px/8px:
 
 - **Mobile (`< 640px`):** Melebar penuh 100% mengikuti lebar perangkat dengan `px-page-margin` (`20px`), `pt-4 pb-24`, grid 1 kolom, dan *Fixed Bottom Navigation* 4 tab yang terkunci dari *scroll chaining*.
 - **Tablet (`640px–1023px`):** Melebar penuh dengan `sm:px-6 sm:pt-5 pb-24`, grid 12 kolom (contoh Beranda: Hero `7/12` + kartu Pemasukan/Pengeluaran bertumpuk `5/12`), dan *Bottom Navigation* 4 tab.
-- **Desktop Compact (`1024px–1279px`, `lg:`):** *Fixed Left Sidebar* `240px` + area konten melebar penuh dengan `lg:px-8 lg:py-6`. Khusus baris ringkasan Beranda memakai proporsi adaptif `5/12` (Hero) + `7/12` (`grid-cols-2` untuk Pemasukan & Pengeluaran) dan padding kartu `lg:p-5` agar seluruh header dan nominal tetap 1 baris rapi.
-- **Desktop Luas (`1280px+`, `xl:`):** Proporsi Hero Beranda kembali ke `6 + 3 + 3` (`xl:p-6`), dengan batas atas nyaman **`max-w-[1440px]`** (`mx-auto`) agar layar *ultrawide* (`1920px–2560px`) tetap proporsional dan nyaman dibaca.
+- **Navigasi Bawah Cerdas (v1.1.0):** Status aktif tab navigasi bawah sebelumnya tetap menyala saat membuka sub-halaman *Target Tabungan*; mengetuk ulang tab yang sedang aktif akan menggulir halaman ke atas secara mulus (*smooth scroll-to-top*).
+- **Desktop Compact (`1024px–1279px`, `lg:`):** *Fixed Left Sidebar* `240px` (5 menu + profil pengguna + tombol `logout`) + area konten melebar penuh dengan `lg:px-8 lg:py-6`. Khusus baris ringkasan Beranda memakai proporsi adaptif `5/12` (Hero) + `7/12` (`grid-cols-2` untuk Pemasukan & Pengeluaran) dan padding kartu `lg:p-5`.
+- **Desktop Luas & Ultrawide (`≥ 1280px`, `xl:`):** Proporsi Hero Beranda kembali ke `6 + 3 + 3` (`xl:p-6`), dengan batas atas nyaman **`max-w-[1440px]`** (`mx-auto`) untuk monitor *ultrawide*.
+- **Ikonografi Seragam:** Seluruh dompet bertipe E-Wallet menggunakan ikon `smartphone`, Rekening Bank menggunakan `account_balance`, dan Uang Tunai menggunakan `payments`.
 
 ```yaml
 spacing:
@@ -213,9 +216,10 @@ rounded:
   full: 9999px
 ```
 
-## Motion, Scroll & Print Rules
+## Motion, Scrollbar, Scroll & Print Rules
 
 - **Transisi:** Perubahan status interaktif `120ms ease-out`, masuk permukaan/progress `220ms cubic-bezier(0.2, 0, 0, 1)`, keluar `150ms cubic-bezier(0.3, 0, 1, 1)`. Otomatis dinonaktifkan saat `@media (prefers-reduced-motion: reduce)`.
+- **Custom Scrollbar Crisp Emerald (v1.1.0):** Menggunakan `scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track)` (`#0D7A5F` / `#F0F5F0`) dan `scrollbar-width: thin` pada kontainer gulir (`src/index.css`) dengan dukungan mode kontras tinggi (`prefers-contrast: more` → `#002E22` / `#FFFFFF`), serta `.scrollbar-none` pada sidebar kiri. Pada kanvas mockup HTML statis di Stitch, scrollbar `html` disembunyikan agar presentasi artboard bersih.
 - **Scroll Isolation:** Sidebar kiri menggunakan `.scrollbar-none overflow-y-auto overscroll-y-contain`; navigasi bawah menggunakan `touch-none overscroll-y-contain` + *listener* non-pasif `wheel`/`touchmove`; `<dialog:modal>` menerapkan `overscroll-behavior: contain`.
 - **Ikon Layering:** `.material-symbols-outlined` dan `.material-symbols-filled` dideklarasikan di dalam `@layer components` agar utilitas Tailwind (`hidden`, `sm:hidden`, `sm:inline-flex`) selalu memiliki prioritas lebih tinggi.
 - **Media Print (`@media print`):** `@page { size: A4 portrait; margin: 0; }` dengan `print-color-adjust: exact` sehingga ekspor PDF bebas dari header/footer URL browser dan merender warna *Crisp Emerald* secara akurat.
@@ -238,19 +242,20 @@ motion:
 
 ## Voice & Content Strategy
 
-- **Nada bicara:** Hangat, ringkas, dan suportif dalam Bahasa Indonesia alami. Hindari istilah akuntansi teknis (gunakan *Pemasukan*, *Pengeluaran*, *Saldo*, *Anggaran*, *Target Tabungan*).
+- **Nada bicara:** Hangat, ringkas, dan suportif dalam Bahasa Indonesia alami (termasuk *Syarat & Ketentuan* serta *Kebijakan Privasi*). Hindari istilah akuntansi teknis (gunakan *Pemasukan*, *Pengeluaran*, *Saldo*, *Anggaran*, *Target Tabungan*).
+- **Pemisah Judul Halaman:** Seluruh judul tab browser memakai tanda hubung standar `-` (contoh: `Beranda - Dompetin`).
 - **Sapaan Personal:** Header mobile/tablet Beranda menampilkan sapaan berdasarkan waktu lokal (*Selamat pagi/siang/sore/malam*) diikuti **nama lengkap** pengguna.
-- **Format Angka & Waktu:** Pemisah titik ribuan (`Rp 18.450.000`, `+Rp 9.500.000`, `-Rp 28.000`), tanggal relatif (*Hari ini*, *Kemarin*, *21 Des 2026*), dan zona waktu Indonesia (`WIB`/`WITA`/`WIT`) pada metadata ekspor PDF.
+- **Format Angka & Waktu:** Pemisah titik ribuan (`Rp 18.450.000`, `+Rp 9.500.000`, `-Rp 28.000`, serta `+Rp 0` pada kartu *Selisih Bersih (Seimbang)* di PDF), tanggal relatif (*Hari ini*, *Kemarin*, *21 Des 2026*), dan zona waktu Indonesia (`WIB`/`WITA`/`WIT`) pada metadata ekspor PDF.
 
 ## Components (Implementasi Aktual di `src/components/`)
 
 | Komponen | File | Fungsi Utama |
 | :--- | :--- | :--- |
-| **AppShell** | `src/components/AppShell.tsx` | Shell responsif (Sidebar desktop 240px, Bottom Nav 4 tab, *smooth scroll to top* tab aktif, banner *offline*, & *ToastViewport*) |
-| **DompetinLogoIcon** | `src/components/DompetinLogo.tsx` | Render ikon resmi `/favicon.svg` tanpa pembulatan atau border tambahan |
+| **AppShell** | `src/components/AppShell.tsx` | Shell responsif (Sidebar desktop 240px dengan profil klik ke Akun, Bottom Nav 4 tab **Beranda · Transaksi · Anggaran · Akun**, *smooth scroll to top* tab aktif, banner *offline*, & *ToastViewport*) |
+| **DompetinLogoIcon** | `src/components/DompetinLogo.tsx` | Render logo resmi monogram `D` (`/favicon.svg`) tanpa pembulatan atau border tambahan |
 | **Icon** | `src/components/Icon.tsx` | Pembungkus Material Symbols Outlined dengan dukungan `filled`, `size`, & aksesibilitas |
 | **ModalDialog** | `src/components/ModalDialog.tsx` | Modal berbasis elemen native `<dialog>` (*Bottom Sheet* penuh `max-sm:max-w-full` di mobile, dialog terpusat di tablet/desktop) |
 | **TransactionRow** | `src/components/TransactionRow.tsx` | Baris mutasi transaksi konsisten dengan ikon kategori, dompet, waktu, dan nominal `tabular-nums` |
-| **GoalDepositModal** | `src/components/GoalDepositModal.tsx` | Modal setoran cepat ke target tabungan (dipakai di Beranda & Target Tabungan) |
+| **GoalDepositModal** | `src/components/GoalDepositModal.tsx` | Modal setoran cepat ke target tabungan (chip `+100rb`..`+1jt` & `Lunasi sisa`, dipakai di Beranda & Target Tabungan) |
 | **PrintableRecapReport** | `src/components/PrintableRecapReport.tsx` | Dokumen rekap A4 PDF (*Top Accent Bar*, kop resmi, 3 KPI card, arus per dompet, tabel 6 kolom, subtotal, footer `Halaman 1 dari 1`) |
 | **DataStateViews** | `src/components/DataStateViews.tsx` | Kartu kondisi kosong (`EmptyStateCard`) dan kondisi gagal muat dengan tombol coba ulang (`ErrorStateCard`) |

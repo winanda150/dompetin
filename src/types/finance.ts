@@ -91,6 +91,7 @@ export interface CreateTransactionInput {
   category: string;
   note?: string;
   occurredAt: Date;
+  createdAt?: Date;
 }
 
 export interface UpdateTransactionInput {
@@ -107,6 +108,7 @@ export interface CreateWalletInput {
   type: WalletType;
   accountMask?: string;
   initialBalance: number;
+  createdAt?: Date;
 }
 
 export interface TransferBalanceInput {
@@ -115,6 +117,7 @@ export interface TransferBalanceInput {
   amount: number;
   note?: string;
   occurredAt?: Date;
+  createdAt?: Date;
 }
 
 export interface CreateGoalInput {
@@ -122,6 +125,7 @@ export interface CreateGoalInput {
   targetAmount: number;
   deadlineLabel: string;
   icon?: string;
+  createdAt?: Date;
 }
 
 export interface GoalDepositInput {

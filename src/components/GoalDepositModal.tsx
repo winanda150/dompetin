@@ -10,6 +10,7 @@ import {
 } from '../utils/formatCurrency';
 import { Icon } from './Icon';
 import { ModalDialog } from './ModalDialog';
+import { SelectInput } from './SelectInput';
 
 const QUICK_DEPOSIT_AMOUNTS = [
   { label: '+100rb', value: 100000 },
@@ -172,21 +173,22 @@ export function GoalDepositModal({
             >
               Sumber dompet
             </label>
-            <select
+            <SelectInput
               id="goal-deposit-wallet"
               value={walletId}
               onChange={(e) => {
                 setWalletId(e.target.value);
                 if (errorMsg) setErrorMsg(null);
               }}
-              className="mt-1.5 min-h-[48px] w-full rounded-md border border-outline-variant/60 bg-surface-container-low px-3.5 text-body-lg text-on-surface focus:border-primary focus:outline-none"
+              wrapperClassName="mt-1.5"
+              className="min-h-[48px] w-full rounded-md border border-outline-variant/60 bg-surface-container-low pl-3.5 text-body-lg text-on-surface focus:border-primary focus:outline-none"
             >
               {wallets.map((w) => (
                 <option key={w.id} value={w.id}>
                   {w.name} ({formatRupiah(w.balance)})
                 </option>
               ))}
-            </select>
+            </SelectInput>
           </div>
 
           {errorMsg ? (

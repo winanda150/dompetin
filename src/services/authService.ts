@@ -199,6 +199,42 @@ export async function sendPasswordReset(email: string): Promise<void> {
   }
 }
 
+export async function updateUserDisplayName(
+  uid: string,
+  displayName: string
+): Promise<string> {
+  const cleanName = displayName.trim();
+  if (!cleanName) {
+    throw new Error('Nama lengkap tidak boleh kosong.');
+  }
+  if (cleanName.length > MAX_DISPLAY_NAME_LENGTH) {
+    throw new Error(
+      `Nama lengkap maksimal ${MAX_DISPLAY_NAME_LENGTH} karakter.`
+    );
+  }
+
+  const firebaseAuth = requireFirebaseAuthOnly();
+  if (firebaseAuth.currentUser) {
+    await updateProfile(firebaseAuth.currentUser, {
+      displayName: cleanName,
+    });
+  }
+
+  const [{ Timestamp, doc, updateDoc }, { db }] = await Promise.all([
+    import('firebase/firestore'),
+    import('../config/firebase'),
+  ]);
+
+  if (db) {
+    await updateDoc(doc(db, 'users', uid), {
+      displayName: cleanName,
+      updatedAt: Timestamp.now(),
+    });
+  }
+
+  return cleanName;
+}
+
 export async function logoutFirebaseUser(): Promise<void> {
   if (auth) {
     await signOut(auth);

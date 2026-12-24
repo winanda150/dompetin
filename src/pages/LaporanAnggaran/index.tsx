@@ -11,6 +11,11 @@ import {
   subscribeMonthlyBudget,
   syncDriftedMonthlyBudgetIfNeeded,
 } from '../../services/budgetService';
+import {
+  applyBudgetLimitOverride,
+  applyPendingOpsOverlay,
+  mergeTransactionsWithPending,
+} from '../../services/offlineQueue';
 import { subscribeTransactionsForMonths } from '../../services/transactionService';
 import {
   CATEGORY_ICONS,
@@ -71,7 +76,8 @@ function getShortMonthName(monthKey: string): string {
 export default function LaporanAnggaranPage() {
   const { user } = useAuth();
   const { navigateTo } = useAppNavigation();
-  const { currentMonthKey, updateCategoryLimits } = useFinance();
+  const { currentMonthKey, updateCategoryLimits, pendingOps, isOffline } =
+    useFinance();
 
   const periodOptions = useMemo(() => getRecentMonthOptions(new Date(), 3), []);
   const sixMonthOptions = useMemo(
@@ -156,21 +162,47 @@ export default function LaporanAnggaranPage() {
     };
   }, [user, sixMonthOptions, reloadTick]);
 
+  const effectiveSixMonthTransactions = useMemo(
+    () =>
+      mergeTransactionsWithPending(
+        sixMonthTransactions,
+        pendingOps,
+        sixMonthOptions.map((o) => o.monthKey)
+      ),
+    [sixMonthTransactions, pendingOps, sixMonthOptions]
+  );
+
   const monthlyBudgets = useMemo(() => {
+    const { budgetLimitOverrides } = applyPendingOpsOverlay(
+      [],
+      [],
+      [],
+      pendingOps
+    );
     const reconciled: Record<string, Budget> = {};
     for (const opt of sixMonthOptions) {
-      const base =
+      const rawBase =
         rawMonthlyBudgets[opt.monthKey] || createEmptyBudget(opt.monthKey);
+      const baseWithLimits = applyBudgetLimitOverride(
+        rawBase,
+        budgetLimitOverrides[opt.monthKey]
+      );
       reconciled[opt.monthKey] = reconcileBudgetWithTransactions(
-        base,
-        sixMonthTransactions
+        baseWithLimits,
+        effectiveSixMonthTransactions
       );
     }
     return reconciled;
-  }, [sixMonthOptions, rawMonthlyBudgets, sixMonthTransactions]);
+  }, [
+    sixMonthOptions,
+    rawMonthlyBudgets,
+    effectiveSixMonthTransactions,
+    pendingOps,
+  ]);
 
   useEffect(() => {
     if (!user || !transactionsLoaded) return;
+    if (isOffline || pendingOps.length > 0) return;
     for (const opt of sixMonthOptions) {
       const stored = rawMonthlyBudgets[opt.monthKey];
       const reconciled = monthlyBudgets[opt.monthKey];
@@ -184,6 +216,8 @@ export default function LaporanAnggaranPage() {
     }
   }, [
     user,
+    isOffline,
+    pendingOps.length,
     transactionsLoaded,
     sixMonthOptions,
     rawMonthlyBudgets,

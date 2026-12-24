@@ -66,7 +66,7 @@ function getGreetingName(displayName?: string, email?: string): string {
 }
 
 export default function BerandaPage() {
-  const { user, signOutUser } = useAuth();
+  const { user } = useAuth();
   const { navigateTo } = useAppNavigation();
   const {
     wallets,
@@ -271,16 +271,6 @@ export default function BerandaPage() {
           >
             <Icon name="add_circle" size={20} />
             <span>Catat transaksi</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void signOutUser()}
-            aria-label="Keluar akun"
-            title="Keluar akun"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-outline-variant/40 bg-surface-container-lowest text-on-surface-variant transition-colors duration-state ease-state hover:bg-surface-variant hover:text-on-surface sm:h-10 sm:w-10 lg:hidden"
-          >
-            <Icon name="logout" size={19} />
           </button>
         </div>
       </header>

@@ -1,6 +1,6 @@
 # Database Schema - Dompetin (Cloud Firestore)
 
-> **Strategi Penyimpanan:** Skema Cloud Firestore untuk **Dompetin** berbasis dokumen dengan isolasi ketat per pengguna (`users/{uid}/...`), sinkronisasi *real-time* (`onSnapshot`), konsistensi saldo atomik (`runTransaction`), serta *offline persistence* multi-tab (`persistentLocalCache` + `persistentMultipleTabManager`).
+> **Strategi Penyimpanan:** Skema Cloud Firestore untuk **Dompetin v1.2.0** berbasis dokumen dengan isolasi ketat per pengguna (`users/{uid}/...`), sinkronisasi *real-time* (`onSnapshot`), rekonsiliasi anggaran *real-time* + *auto-heal*, konsistensi saldo atomik (`runTransaction`), serta *offline persistence* multi-tab (`persistentLocalCache` + `persistentMultipleTabManager`).
 
 ---
 
@@ -26,7 +26,7 @@ Menyimpan profil pengguna dan preferensi mata uang. Dokumen ID wajib sama dengan
 | Field | Tipe | Wajib | Batasan & Keterangan |
 | :--- | :--- | :---: | :--- |
 | `uid` | `string` | Ya | *Immutable*, harus sama dengan `{uid}` dan `request.auth.uid` |
-| `displayName` | `string` | Ya | Panjang `1..120` karakter (contoh: `"I Wayan Winanda"`) |
+| `displayName` | `string` | Ya | Panjang `1..120` karakter (contoh: `"Raka Pratama"`) |
 | `email` | `string` | Ya | Panjang `0..254` karakter, format email valid bila tidak kosong |
 | `currency` | `string` | Ya | Harus bernilai `"IDR"` |
 | `authProvider` | `string` | Ya | `"password"` \| `"google.com"` |
@@ -57,7 +57,7 @@ Menyimpan seluruh mutasi pengeluaran, pemasukan, dan transfer internal antar dom
 | `amount` | `int` | Ya | Nominal positif Rupiah integer (`1 .. 10^12`) |
 | `walletId` | `string` | Ya | ID dompet sumber (`1..128` karakter) |
 | `targetWalletId` | `string \| null` | Kondisional | Wajib `string` `1..128` karakter dan `!= walletId` saat `type == "transfer"`; harus `null`/tidak ada untuk `expense` & `income` |
-| `category` | `string` | Ya | Panjang `1..60` karakter (contoh pengeluaran: `Makanan`, `Transport`, `Belanja`, `Minuman`, `Tagihan`, `Lainnya`; pemasukan: `Uang Saku`, `Gaji`, `Bonus`, `Usaha`, `Beasiswa`, `Lainnya`; transfer: `Pindah Saldo`) |
+| `category` | `string` | Ya | Panjang `1..60` karakter (Pengeluaran: `Makanan`, `Transport`, `Belanja`, `Minuman`, `Tagihan`, `Lainnya`; Pemasukan: `Uang Saku`, `Gaji`, `Bonus`, `Usaha`, `Beasiswa`, `Lainnya`; Transfer: `Pindah Saldo`) |
 | `note` | `string \| null` | Tidak | Opsional nullable, maksimal `280` karakter |
 | `goalId` | `string \| null` | Tidak | Opsional nullable, maksimal `128` karakter (tautan opsional ke target tabungan) |
 | `occurredAt` | `timestamp` | Ya | Waktu aktual transaksi terjadi |
@@ -120,13 +120,13 @@ Menyimpan target tabungan aktif milik pengguna (`goalId`: `1..128` karakter).
 | `targetAmount` | `int` | Ya | Target nominal integer (`1 .. 10^12`) |
 | `currentAmount` | `int` | Ya | Dana terkumpul integer (`0 .. 10^12`) |
 | `deadlineLabel` | `string` | Ya | Panjang `0..60` karakter (contoh: `"Maret 2027"`, default `"Fleksibel"`) |
-| `icon` | `string` | Ya | Nama ikon Material Symbols (`1..60` karakter, default `"savings"`) |
+| `icon` | `string` | Ya | Nama ikon Material Symbols (`shield`, `laptop_mac`, `flight_takeoff`, `school`, `home`, `savings`) |
 | `createdAt` | `timestamp` | Tidak | Opsional, *immutable* setelah diset |
 | `updatedAt` | `timestamp` | Ya | Waktu pembaruan/setoran terakhir |
 
 ---
 
-## 3. Operasi Atomik (`runTransaction`)
+## 3. Operasi Atomik (`runTransaction`) & Rekonsiliasi Real-Time (v1.2.0)
 
 Seluruh mutasi yang menyentuh lebih dari satu dokumen dijalankan secara atomik:
 
@@ -135,23 +135,16 @@ Seluruh mutasi yang menyentuh lebih dari satu dokumen dijalankan secara atomik:
    - Pengeluaran: tambah dokumen `transactions` + `wallets[walletId].balance -= amount` + `budgets[monthKey].totalSpent += amount` + `budgets[monthKey].categories[category].spent += amount`.
    - Pemasukan: tambah dokumen `transactions` + `wallets[walletId].balance += amount` + `budgets[monthKey].totalIncome += amount`.
 3. **Edit & Hapus Transaksi (`editTransaction`, `removeTransaction`):** Mengembalikan dampak saldo dompet lama dan anggaran bulan lama (`oldMonthKey`), lalu menerapkan dampak baru pada dompet serta anggaran bulan tujuan (`newMonthKey`) dalam satu transaksi atomik.
-4. **Pindah Saldo (`transferWalletBalance`):** Memvalidasi `fromWalletId !== toWalletId` dan kecukupan saldo sumber, lalu mengurangi `wallets[from].balance`, menambah `wallets[to].balance`, dan menulis catatan `transactions` bertipe `"transfer"` (`category: "Pindah Saldo"`) **tanpa mengubah `budgets`**.
-5. **Atur Batas Anggaran (`saveMonthlyBudgetLimits`):** Memperbarui batas per kategori (selain `Lainnya` yang tetap `null`) sekaligus menghitung ulang `totalLimit`.
-6. **Setor Target Tabungan (`depositToSavingGoal`):** Memvalidasi kecukupan saldo dompet sumber, lalu `wallets[walletId].balance -= amount` dan `savingGoals[goalId].currentAmount += amount`.
+4. **Rekonsiliasi & Auto-Heal Anggaran (`reconcileBudgetWithTransactions` & `syncDriftedMonthlyBudgetIfNeeded`):** Menghitung ulang `totalSpent`, `totalIncome`, dan `categories[cat].spent` secara *real-time* langsung dari koleksi `transactions` pada **Beranda**, **Laporan & Anggaran** (6 bulan terakhir), dan **Riwayat Transaksi** (termasuk data ekspor Excel), serta memperbaiki dokumen `budgets` di Firestore secara atomik apabila terjadi selisih.
+5. **Pindah Saldo (`transferWalletBalance`):** Memvalidasi `fromWalletId !== toWalletId` dan kecukupan saldo sumber, lalu mengurangi `wallets[from].balance`, menambah `wallets[to].balance`, dan menulis catatan `transactions` bertipe `"transfer"` (`category: "Pindah Saldo"`) **tanpa mengubah `budgets`**.
+6. **Atur Batas Anggaran (`saveMonthlyBudgetLimits`):** Memperbarui batas per kategori (selain `Lainnya` yang tetap `null`) sekaligus menghitung ulang `totalLimit`.
+7. **Setor Target Tabungan (`depositToSavingGoal`):** Memvalidasi kecukupan saldo dompet sumber, lalu `wallets[walletId].balance -= amount` dan `savingGoals[goalId].currentAmount += amount`.
 
 ---
 
-## 4. Indeks Komposit (`firestore.indexes.json`)
+## 4. Indeks Komposit (`firestore.indexes.json`) & Keamanan (`firestore.rules`)
 
-1. **`transactions` (`monthKey ASC, occurredAt DESC`)**: digunakan oleh *Riwayat Transaksi* (`subscribeFirstTransactionsPage` & `fetchNextTransactionsPage` dengan `limit(10)` + `startAfter`).
-2. **`transactions` (`walletId ASC, occurredAt DESC`)**: digunakan oleh modal *Lihat mutasi* per dompet (`subscribeWalletMutations`, `limit(15)`).
-
----
-
-## 5. Keamanan & Privasi Konfigurasi (`firestore.rules`)
-
-Aturan keamanan produksi di `firestore.rules` menerapkan prinsip *zero-trust* dan validasi skema penuh pada setiap operasi `create` dan `update`:
-- **Isolasi Kepemilikan:** `isOwner(userId)` mensyaratkan `request.auth != null && request.auth.uid == userId` pada seluruh subkoleksi di bawah `users/{userId}`.
-- **Validasi Domain Ketat:** Fungsi `isValidUser`, `isValidWallet`, `isValidTransaction`, `isValidBudget`, dan `isValidSavingGoal` memeriksa kelengkapan field wajib (`hasAll`), menolak field liar (`hasOnly`), memvalidasi panjang string, format email, format `YYYY-MM`, integritas transfer (`targetWalletId != walletId`), serta tipe integer Rupiah.
-- **Imutabilitas & Proteksi:** `uid` dan `createdAt` tidak dapat diubah setelah dokumen dibuat; dokumen `users/{userId}` tidak dapat dihapus dari klien; dan `match /{document=**}` memblokir semua akses lain secara default (`allow read, write: if false`).
-- **Privasi Repositori Publik:** File konfigurasi & aturan lokal (`firebase.json`, `.firebaserc`, `firestore.rules`, `firestore.indexes.json`, `.env*`) diblokir di `.gitignore` agar proyek publik di GitHub tidak mengekspos konfigurasi proyek Firebase milik pengembang.
+- **Indeks Komposit:**
+  1. `transactions` (`monthKey ASC, occurredAt DESC`): digunakan oleh *Riwayat Transaksi* (`subscribeFirstTransactionsPage` & `fetchNextTransactionsPage` dengan `limit(10)` + `startAfter`).
+  2. `transactions` (`walletId ASC, occurredAt DESC`): digunakan oleh modal/panel mutasi per dompet (`subscribeWalletMutations`, `limit(15)`).
+- **Aturan Keamanan (`firestore.rules`):** Isolasi kepemilikan `isOwner(userId)`, validasi domain penuh (`isValidUser`, `isValidWallet`, `isValidTransaction`, `isValidBudget`, `isValidSavingGoal`), imutabilitas `uid` & `createdAt`, larangan hapus profil dari klien, serta *default deny* pada seluruh path lainnya.

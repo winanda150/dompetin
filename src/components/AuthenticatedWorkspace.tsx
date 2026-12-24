@@ -13,6 +13,7 @@ const RiwayatTransaksiPage = lazy(() => import('../pages/RiwayatTransaksi'));
 const LaporanAnggaranPage = lazy(() => import('../pages/LaporanAnggaran'));
 const DompetRekeningPage = lazy(() => import('../pages/DompetRekening'));
 const TargetTabunganPage = lazy(() => import('../pages/TargetTabungan'));
+const AkunPage = lazy(() => import('../pages/Akun'));
 
 function renderActivePage(page: AppPageId): ReactNode {
   switch (page) {
@@ -26,6 +27,8 @@ function renderActivePage(page: AppPageId): ReactNode {
       return <DompetRekeningPage />;
     case 'tabungan':
       return <TargetTabunganPage />;
+    case 'akun':
+      return <AkunPage />;
     case 'beranda':
     default:
       return <BerandaPage />;

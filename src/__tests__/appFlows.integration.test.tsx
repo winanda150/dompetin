@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { toLocalMonthKey } from '../utils/dateGrouping';
 import {
   createEmptyBudget,
@@ -161,6 +161,23 @@ function seedEmptyTestStore() {
   testStore.savingGoals = [];
 }
 
+const mockResetPassword = vi.fn(async () => {});
+const mockSignOutUser = vi.fn(async () => {});
+const mockUpdateDisplayName = vi.fn(async (displayName: string) => {
+  const clean = displayName.trim();
+  if (testStore.user) {
+    testStore.user = { ...testStore.user, displayName: clean };
+    notifyTestStore();
+  }
+  return clean;
+});
+const mockSyncDisplayNameLocally = vi.fn((displayName: string) => {
+  if (testStore.user) {
+    testStore.user = { ...testStore.user, displayName };
+    notifyTestStore();
+  }
+});
+
 vi.mock('../context/AuthContext', () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
   useAuth: () => ({
@@ -170,8 +187,10 @@ vi.mock('../context/AuthContext', () => ({
     signInEmail: vi.fn(),
     signUpEmail: vi.fn(),
     signInGoogle: vi.fn(),
-    resetPassword: vi.fn(),
-    signOutUser: vi.fn(),
+    resetPassword: mockResetPassword,
+    updateDisplayName: mockUpdateDisplayName,
+    syncDisplayNameLocally: mockSyncDisplayNameLocally,
+    signOutUser: mockSignOutUser,
   }),
 }));
 
@@ -474,16 +493,20 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     seedEmptyTestStore();
     render(<App />);
 
-    const walletBtns = await screen.findAllByRole('button', {
-      name: /^Dompet$/i,
-    });
+    const walletBtns = await screen.findAllByRole(
+      'button',
+      { name: /^Dompet$/i },
+      { timeout: 4000 }
+    );
     fireEvent.click(walletBtns[0]);
     expect(window.location.pathname).toBe('/');
 
     expect(
-      await screen.findByRole('heading', {
-        name: /Belum ada dompet tercatat/i,
-      })
+      await screen.findByRole(
+        'heading',
+        { name: /Belum ada dompet tercatat/i },
+        { timeout: 4000 }
+      )
     ).toBeTruthy();
 
     const transferBtn = screen.getAllByRole('button', {
@@ -508,9 +531,11 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     expect(window.location.pathname).toBe('/');
   });
 
-  it('menjalankan alur 7 halaman SPA di / tanpa mengubah URL path', async () => {
-    seedPopulatedTestStore();
-    render(<App />);
+  it(
+    'menjalankan alur 8 halaman SPA di / tanpa mengubah URL path',
+    async () => {
+      seedPopulatedTestStore();
+      render(<App />);
 
     // 1. Beranda
     expect(await screen.findByText('Rp 18.450.000')).toBeTruthy();
@@ -646,6 +671,9 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     fireEvent.click(
       within(transferDialog).getByRole('button', { name: /Pindahkan saldo/i })
     );
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
 
     const mutasiButtons = await screen.findAllByRole('button', {
       name: /Lihat mutasi/i,
@@ -677,10 +705,26 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: /Simpan target/i }));
     expect(await screen.findByText('Kursus Bahasa Inggris')).toBeTruthy();
-    expect(window.location.pathname).toBe('/');
-  });
 
-  it('mempertahankan status aktif tab navigasi bawah sebelumnya saat membuka Target Tabungan', async () => {
+    // 7. Akun & Pengaturan (via footer profil sidebar Desktop)
+    const akunBtn = screen.getByRole('button', {
+      name: /Buka halaman Akun & Pengaturan/i,
+    });
+    fireEvent.click(akunBtn);
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: /Akun & Pengaturan/i },
+        { timeout: 3000 }
+      )
+    ).toBeTruthy();
+    expect(screen.getAllByText('v1.2.0').length).toBeGreaterThan(0);
+    expect(window.location.pathname).toBe('/');
+  },
+    15000
+  );
+
+  it('mempertahankan status aktif tab navigasi bawah (4 tab: Beranda, Transaksi, Anggaran, Akun) saat membuka sub-halaman', async () => {
     seedPopulatedTestStore();
     render(<App />);
 
@@ -688,6 +732,11 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     const bottomNav = screen.getByRole('navigation', {
       name: 'Navigasi utama bawah',
     });
+
+    // Pastikan tombol Keluar akun tidak lagi berada di header Beranda
+    expect(
+      screen.queryByRole('button', { name: /Keluar akun/i })
+    ).toBeNull();
 
     // 1. Dari Beranda klik "Lihat semua target" -> tab Beranda tetap aktif di navigasi bawah
     const lihatTargetBtns = screen.getAllByRole('button', {
@@ -727,8 +776,20 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     });
     scrollToSpy.mockRestore();
 
-    // 2. Jika sebelumnya di Dompet lalu masuk Target Tabungan, tab Dompet tetap aktif di navigasi bawah
-    fireEvent.click(within(bottomNav).getByRole('button', { name: 'Dompet' }));
+    // 2. Buka tab Akun di navigasi bawah lalu buka Dompet & Rekening -> tab Akun tetap aktif
+    fireEvent.click(within(bottomNav).getByRole('button', { name: 'Akun' }));
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: /Akun & Pengaturan/i },
+        { timeout: 3000 }
+      )
+    ).toBeTruthy();
+
+    const dompetShortcuts = screen.getAllByRole('button', {
+      name: /Dompet & Rekening/i,
+    });
+    fireEvent.click(dompetShortcuts[0]);
     expect(
       await screen.findByRole(
         'heading',
@@ -736,18 +797,10 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
         { timeout: 3000 }
       )
     ).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: /Target Tabungan/i }));
-    expect(
-      await screen.findByRole(
-        'heading',
-        { name: 'Target Tabungan' },
-        { timeout: 3000 }
-      )
-    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Kembali' })).toBeTruthy();
     expect(
       within(bottomNav)
-        .getByRole('button', { name: 'Dompet' })
+        .getByRole('button', { name: 'Akun' })
         .className
     ).toContain('text-primary');
     expect(
@@ -755,6 +808,71 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
         .getByRole('button', { name: 'Beranda' })
         .className
     ).not.toContain('bg-surface-variant');
+  });
+
+  it('mengelola profil, reset kata sandi kondisional (Email vs Google), dan keluar akun di halaman Akun', async () => {
+    seedPopulatedTestStore();
+    mockResetPassword.mockClear();
+    mockSignOutUser.mockClear();
+
+    const { rerender } = render(<App />);
+    expect(await screen.findByText('Rp 18.450.000')).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /Buka halaman Akun & Pengaturan/i })
+    );
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: /Akun & Pengaturan/i },
+        { timeout: 3000 }
+      )
+    ).toBeTruthy();
+
+    // Akun Email & Sandi: tombol kirim tautan reset tersedia
+    expect(
+      screen.getAllByText(/Masuk dengan Email & Sandi/i).length
+    ).toBeGreaterThan(0);
+    const resetBtns = screen.getAllByRole('button', {
+      name: /Kirim tautan reset/i,
+    });
+    fireEvent.click(resetBtns[resetBtns.length - 1]);
+    expect(mockResetPassword).toHaveBeenCalledWith('raka@dompetin.test');
+
+    // Ubah nama tampilan
+    const nameInputs = screen.getAllByLabelText(/Nama lengkap/i);
+    fireEvent.change(nameInputs[nameInputs.length - 1], {
+      target: { value: 'Raka Wijaya' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Simpan perubahan/i })
+    );
+    expect(
+      (await screen.findAllByText('Raka Wijaya')).length
+    ).toBeGreaterThan(0);
+
+    // Keluar dari akun terpusat di Akun
+    const logoutBtns = screen.getAllByRole('button', {
+      name: /Keluar dari akun/i,
+    });
+    fireEvent.click(logoutBtns[logoutBtns.length - 1]);
+    expect(mockSignOutUser).toHaveBeenCalledTimes(1);
+
+    // Simulasikan pengguna masuk dengan Google: reset kata sandi disembunyikan
+    testStore.user = {
+      ...testStore.user!,
+      authProvider: 'google.com',
+    };
+    rerender(<App />);
+    expect(
+      screen.getAllByText(/Masuk dengan Google/i).length
+    ).toBeGreaterThan(0);
+    expect(
+      screen.queryByRole('button', { name: /Kirim tautan reset/i })
+    ).toBeNull();
+    expect(
+      screen.getByText(/Keamanan Dikelola oleh Google/i)
+    ).toBeTruthy();
   });
 
   it('memilih dompet yang diklik dari Beranda saat diarahkan ke halaman Dompet & Rekening', async () => {

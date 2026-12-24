@@ -254,6 +254,10 @@ export async function recordTransaction(
   const monthKey = toLocalMonthKey(input.occurredAt);
   const occurredTimestamp = Timestamp.fromDate(input.occurredAt);
   const now = Timestamp.now();
+  const createdTimestamp =
+    input.createdAt instanceof Date && !Number.isNaN(input.createdAt.getTime())
+      ? Timestamp.fromDate(input.createdAt)
+      : now;
   const txRef = doc(collection(firestore, 'users', uid, 'transactions'));
 
   await runTransaction(firestore, async (tx) => {
@@ -334,7 +338,7 @@ export async function recordTransaction(
       note: input.note?.trim() || null,
       occurredAt: occurredTimestamp,
       monthKey,
-      createdAt: now,
+      createdAt: createdTimestamp,
     });
   });
 

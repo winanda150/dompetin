@@ -8,6 +8,7 @@ import { DompetinLogoIcon } from '../../components/DompetinLogo';
 import { Icon } from '../../components/Icon';
 import { ModalDialog } from '../../components/ModalDialog';
 import { PrintableRecapReport } from '../../components/PrintableRecapReport';
+import { SelectInput } from '../../components/SelectInput';
 import { TransactionRow } from '../../components/TransactionRow';
 import { useAuth } from '../../context/AuthContext';
 import { useFinance } from '../../context/FinanceContext';
@@ -17,6 +18,11 @@ import {
   subscribeMonthlyBudget,
   syncDriftedMonthlyBudgetIfNeeded,
 } from '../../services/budgetService';
+import {
+  applyBudgetLimitOverride,
+  applyPendingOpsOverlay,
+  mergeTransactionsWithPending,
+} from '../../services/offlineQueue';
 import {
   fetchNextTransactionsPage,
   subscribeFirstTransactionsPage,
@@ -48,9 +54,11 @@ type FilterChipType = 'all' | 'expense' | 'income';
 type ExportFormat = 'pdf' | 'xlsx';
 
 export default function RiwayatTransaksiPage() {
-  const { user, signOutUser } = useAuth();
+  const { user } = useAuth();
   const {
     wallets,
+    pendingOps,
+    isOffline,
     currentMonthKey,
     updateTransactionById,
     deleteTransactionById,
@@ -145,13 +153,41 @@ export default function RiwayatTransaksiPage() {
     };
   }, [user, selectedMonth, reloadTick]);
 
+  const effectiveMonthTransactions = useMemo(
+    () =>
+      mergeTransactionsWithPending(monthTransactions, pendingOps, [
+        selectedMonth,
+      ]),
+    [monthTransactions, pendingOps, selectedMonth]
+  );
+
+  const monthBudgetWithLimits = useMemo(() => {
+    const { budgetLimitOverrides } = applyPendingOpsOverlay(
+      [],
+      [],
+      [],
+      pendingOps
+    );
+    return applyBudgetLimitOverride(
+      rawMonthBudget,
+      budgetLimitOverrides[selectedMonth]
+    );
+  }, [rawMonthBudget, pendingOps, selectedMonth]);
+
   const monthBudget = useMemo(
-    () => reconcileBudgetWithTransactions(rawMonthBudget, monthTransactions),
-    [rawMonthBudget, monthTransactions]
+    () =>
+      reconcileBudgetWithTransactions(
+        monthBudgetWithLimits,
+        effectiveMonthTransactions
+      ),
+    [monthBudgetWithLimits, effectiveMonthTransactions]
   );
 
   useEffect(() => {
     if (!user || !monthBudgetStatus.docReady || !monthBudgetStatus.txReady) {
+      return;
+    }
+    if (isOffline || pendingOps.length > 0) {
       return;
     }
     void syncDriftedMonthlyBudgetIfNeeded(
@@ -160,7 +196,14 @@ export default function RiwayatTransaksiPage() {
       monthBudget,
       syncedMonthFingerprintsRef.current
     );
-  }, [user, monthBudgetStatus, rawMonthBudget, monthBudget]);
+  }, [
+    user,
+    isOffline,
+    pendingOps.length,
+    monthBudgetStatus,
+    rawMonthBudget,
+    monthBudget,
+  ]);
 
   const handleLoadMore = async () => {
     if (!user || cursor === null || loadingMore) return;
@@ -201,8 +244,12 @@ export default function RiwayatTransaksiPage() {
   const combinedTransactions = useMemo(() => {
     const firstIds = new Set(firstPageItems.map((i) => i.id));
     const uniqueExtra = extraItems.filter((item) => !firstIds.has(item.id));
-    return [...firstPageItems, ...uniqueExtra];
-  }, [firstPageItems, extraItems]);
+    return mergeTransactionsWithPending(
+      [...firstPageItems, ...uniqueExtra],
+      pendingOps,
+      [selectedMonth]
+    );
+  }, [firstPageItems, extraItems, pendingOps, selectedMonth]);
 
   const handleUpdateTransaction = async (
     txId: string,
@@ -394,16 +441,6 @@ export default function RiwayatTransaksiPage() {
               <Icon name="add_circle" size={20} />
             </span>
             <span className="hidden sm:inline">Catat transaksi</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => void signOutUser()}
-            aria-label="Keluar akun"
-            title="Keluar akun"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-outline-variant/60 bg-surface-container-lowest text-on-surface-variant transition-colors duration-state ease-state hover:bg-surface-variant hover:text-on-surface lg:hidden"
-          >
-            <Icon name="logout" size={19} />
           </button>
         </div>
       </header>
@@ -598,7 +635,7 @@ export default function RiwayatTransaksiPage() {
                 </h2>
               </div>
 
-              <div className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 shadow-ambient sm:rounded-none sm:border-0 sm:bg-transparent sm:px-0 sm:shadow-none">
+              <div className="overflow-hidden rounded-xl border border-outline-variant/40 bg-surface-container-lowest shadow-ambient sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent sm:shadow-none">
                 <div className="divide-y divide-outline-variant/30">
                   {group.items.map((tx) => (
                     <TransactionRow
@@ -884,35 +921,41 @@ function TransactionDetailModal({
             </p>
           ) : null}
 
-          <div className="flex items-center justify-between gap-3 pt-2">
-            {!confirmDelete ? (
+          <div
+            className={`modal-actions-wrap border-t border-outline-variant/35 pt-4 ${
+              confirmDelete ? 'modal-actions-wrap--wide' : ''
+            }`.trim()}
+          >
+            <div className="modal-actions-bar">
+              {!confirmDelete ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="modal-actions-destructive inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-error/45 px-4 py-2 text-label-lg text-error transition-colors duration-state hover:bg-error-container/40"
+                >
+                  <Icon name="delete" size={18} />
+                  <span>Hapus transfer</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleDelete()}
+                  className="modal-actions-destructive inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-error px-4 py-2 text-label-lg text-error-on"
+                >
+                  <span>
+                    {submitting ? 'Menghapus...' : 'Ya, hapus & kembalikan saldo'}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
-                onClick={() => setConfirmDelete(true)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-error/45 px-4 py-2 text-label-lg text-error hover:bg-error-container/40"
+                onClick={onClose}
+                className="modal-actions-destructive min-h-[44px] rounded-md border border-outline-variant/60 px-4 py-2 text-label-lg text-on-surface hover:bg-surface-container-low"
               >
-                <Icon name="delete" size={18} />
-                <span>Hapus transfer</span>
+                Tutup
               </button>
-            ) : (
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void handleDelete()}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-error px-4 py-2 text-label-lg text-error-on"
-              >
-                <span>
-                  {submitting ? 'Menghapus...' : 'Ya, hapus & kembalikan saldo'}
-                </span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[44px] rounded-md border border-outline-variant/60 px-4 py-2 text-label-lg text-on-surface"
-            >
-              Tutup
-            </button>
+            </div>
           </div>
         </div>
       ) : (
@@ -951,18 +994,19 @@ function TransactionDetailModal({
               >
                 Dompet
               </label>
-              <select
+              <SelectInput
                 id="edit-tx-wallet"
                 value={walletId}
                 onChange={(e) => setWalletId(e.target.value)}
-                className="mt-1.5 min-h-[46px] w-full rounded-md border border-outline-variant/60 bg-surface-container-low px-3 text-body-md text-on-surface focus:border-primary focus:outline-none"
+                wrapperClassName="mt-1.5"
+                className="min-h-[46px] w-full rounded-md border border-outline-variant/60 bg-surface-container-low pl-3.5 text-body-md text-on-surface focus:border-primary focus:outline-none"
               >
                 {wallets.map((w) => (
                   <option key={w.id} value={w.id}>
                     {w.name} ({formatRupiah(w.balance)})
                   </option>
                 ))}
-              </select>
+              </SelectInput>
             </div>
 
             <div>
@@ -972,18 +1016,19 @@ function TransactionDetailModal({
               >
                 Kategori
               </label>
-              <select
+              <SelectInput
                 id="edit-tx-category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="mt-1.5 min-h-[46px] w-full rounded-md border border-outline-variant/60 bg-surface-container-low px-3 text-body-md text-on-surface focus:border-primary focus:outline-none"
+                wrapperClassName="mt-1.5"
+                className="min-h-[46px] w-full rounded-md border border-outline-variant/60 bg-surface-container-low pl-3.5 text-body-md text-on-surface focus:border-primary focus:outline-none"
               >
                 {categories.map((cat) => (
                   <option key={cat} value={cat}>
                     {cat}
                   </option>
                 ))}
-              </select>
+              </SelectInput>
             </div>
           </div>
 
@@ -1013,44 +1058,50 @@ function TransactionDetailModal({
             </p>
           ) : null}
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant/35 pt-4">
-            {!confirmDelete ? (
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => setConfirmDelete(true)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-error/45 px-3.5 py-2 text-label-lg text-error transition-colors duration-state hover:bg-error-container/40"
-              >
-                <Icon name="delete" size={18} />
-                <span>Hapus</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void handleDelete()}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-error px-3.5 py-2 text-label-lg text-error-on"
-              >
-                <span>{submitting ? 'Menghapus...' : 'Konfirmasi hapus'}</span>
-              </button>
-            )}
+          <div
+            className={`modal-actions-wrap border-t border-outline-variant/35 pt-4 ${
+              confirmDelete ? 'modal-actions-wrap--wide' : ''
+            }`.trim()}
+          >
+            <div className="modal-actions-bar">
+              {!confirmDelete ? (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => setConfirmDelete(true)}
+                  className="modal-actions-destructive inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-error/45 px-3.5 py-2 text-label-lg text-error transition-colors duration-state hover:bg-error-container/40"
+                >
+                  <Icon name="delete" size={18} />
+                  <span>Hapus</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleDelete()}
+                  className="modal-actions-destructive inline-flex min-h-[44px] items-center gap-1.5 rounded-md bg-error px-3.5 py-2 text-label-lg text-error-on"
+                >
+                  <span>{submitting ? 'Menghapus...' : 'Konfirmasi hapus'}</span>
+                </button>
+              )}
 
-            <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={onClose}
-                disabled={submitting}
-                className="min-h-[44px] rounded-md border border-outline-variant/60 px-4 py-2 text-label-lg text-on-surface"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="min-h-[44px] rounded-md bg-primary px-5 py-2 text-label-lg text-primary-on hover:bg-primary-container disabled:opacity-60"
-              >
-                {submitting ? 'Menyimpan...' : 'Simpan perubahan'}
-              </button>
+              <div className="modal-actions-primary-group">
+                <button
+                  type="button"
+                  onClick={onClose}
+                  disabled={submitting}
+                  className="modal-actions-cancel min-h-[44px] rounded-md border border-outline-variant/60 px-4 py-2 text-label-lg text-on-surface transition-colors duration-state hover:bg-surface-container-low"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="modal-actions-submit min-h-[44px] rounded-md bg-primary px-5 py-2 text-label-lg text-primary-on transition-colors duration-state hover:bg-primary-container disabled:opacity-60"
+                >
+                  {submitting ? 'Menyimpan...' : 'Simpan perubahan'}
+                </button>
+              </div>
             </div>
           </div>
         </form>

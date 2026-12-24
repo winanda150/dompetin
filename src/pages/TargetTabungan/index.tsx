@@ -76,7 +76,7 @@ export default function TargetTabunganPage() {
         <button
           type="button"
           onClick={goBack}
-          aria-label="Kembali ke Beranda"
+          aria-label="Kembali"
           className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-outline-variant/40 bg-surface-container-lowest text-on-surface-variant transition-colors duration-state ease-state hover:bg-surface-variant sm:h-auto sm:w-auto sm:gap-2 sm:rounded-md sm:border-0 sm:bg-transparent sm:px-1 sm:py-1 sm:text-label-lg sm:hover:bg-transparent sm:hover:text-primary lg:hidden"
         >
           <Icon name="arrow_back" size={20} />

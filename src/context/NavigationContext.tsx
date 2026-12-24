@@ -13,7 +13,8 @@ export type AppPageId =
   | 'transaksi'
   | 'anggaran'
   | 'dompet'
-  | 'tabungan';
+  | 'tabungan'
+  | 'akun';
 
 export interface PageParams {
   walletId?: string;
@@ -23,7 +24,7 @@ const BOTTOM_NAV_PAGES: ReadonlySet<AppPageId> = new Set<AppPageId>([
   'beranda',
   'transaksi',
   'anggaran',
-  'dompet',
+  'akun',
 ]);
 
 interface NavigationContextValue {

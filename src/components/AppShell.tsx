@@ -25,16 +25,16 @@ const DESKTOP_NAV_ITEMS: NavItem[] = [
     icon: 'receipt_long',
   },
   {
-    page: 'dompet',
-    label: 'Dompet',
-    shortLabel: 'Dompet',
-    icon: 'wallet',
-  },
-  {
     page: 'anggaran',
     label: 'Anggaran',
     shortLabel: 'Anggaran',
     icon: 'pie_chart',
+  },
+  {
+    page: 'dompet',
+    label: 'Dompet',
+    shortLabel: 'Dompet',
+    icon: 'wallet',
   },
   {
     page: 'tabungan',
@@ -54,7 +54,7 @@ function getUserInitials(nameOrEmail: string | undefined): string {
   return clean.slice(0, 2).toUpperCase();
 }
 
-// Mobile & Tablet (< 1024px): Bottom Navigation Bar 4 tab utama sesuai PRD.md & ARCHITECTURE.md
+// Mobile & Tablet (< 1024px): Bottom Navigation Bar 4 tab utama (Opsi A: Beranda · Transaksi · Anggaran · Akun)
 const MOBILE_NAV_ITEMS: NavItem[] = [
   { page: 'beranda', label: 'Beranda', shortLabel: 'Beranda', icon: 'home' },
   {
@@ -70,10 +70,10 @@ const MOBILE_NAV_ITEMS: NavItem[] = [
     icon: 'pie_chart',
   },
   {
-    page: 'dompet',
-    label: 'Dompet & Rekening',
-    shortLabel: 'Dompet',
-    icon: 'wallet',
+    page: 'akun',
+    label: 'Akun & Pengaturan',
+    shortLabel: 'Akun',
+    icon: 'person',
   },
 ];
 
@@ -86,10 +86,11 @@ const PAGE_TITLES: Record<AppPageId, string> = {
   anggaran: 'Laporan & Anggaran - Dompetin',
   dompet: 'Dompet & Rekening - Dompetin',
   tabungan: 'Target Tabungan - Dompetin',
+  akun: 'Akun & Pengaturan - Dompetin',
 };
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user, signOutUser } = useAuth();
+  const { user } = useAuth();
   const { isOffline, toasts, dismissToast } = useFinance();
   const { activePage, activeBottomNavPage, navigateTo } = useAppNavigation();
 
@@ -211,33 +212,42 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
 
         <div className="border-t border-outline-variant/40 pt-4">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-2.5">
-              <span
-                aria-hidden="true"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-variant font-display text-label-lg text-primary"
-              >
-                {getUserInitials(user?.displayName || user?.email)}
-              </span>
-              <div className="min-w-0">
-                <p className="truncate font-display text-label-lg text-on-surface">
-                  {user?.displayName || 'Pengguna'}
-                </p>
-                <p className="truncate text-label-sm text-on-surface-variant">
-                  {user?.email || 'IDR'}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => void signOutUser()}
-              aria-label="Keluar akun"
-              title="Keluar akun"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-on-surface-variant transition-colors duration-state ease-state hover:bg-surface-container-low hover:text-on-surface"
+          <button
+            type="button"
+            onClick={() => handleNavClick('akun', activePage === 'akun')}
+            aria-current={activePage === 'akun' ? 'page' : undefined}
+            aria-label="Buka halaman Akun & Pengaturan"
+            className={`-mx-2 flex min-h-[48px] w-[calc(100%+1rem)] items-center gap-2.5 rounded-md p-2 text-left transition-colors duration-state ease-state ${
+              activePage === 'akun'
+                ? 'bg-surface-variant text-primary'
+                : 'text-on-surface hover:bg-surface-container-low'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-label-lg ${
+                activePage === 'akun'
+                  ? 'bg-primary text-primary-on'
+                  : 'bg-surface-variant text-primary'
+              }`}
             >
-              <Icon name="logout" size={18} />
-            </button>
-          </div>
+              {getUserInitials(user?.displayName || user?.email)}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span
+                className={`block truncate font-display text-label-lg ${
+                  activePage === 'akun' ? 'text-primary' : 'text-on-surface'
+                }`}
+              >
+                {user?.displayName || 'Pengguna'}
+              </span>
+              <span className="block truncate text-label-sm text-on-surface-variant">
+                {activePage === 'akun'
+                  ? 'Akun & Pengaturan'
+                  : user?.email || 'IDR'}
+              </span>
+            </span>
+          </button>
         </div>
       </aside>
 

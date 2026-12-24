@@ -1,7 +1,7 @@
 {
   "name": "dompetin",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Aplikasi web pengelolaan keuangan pribadi real-time berbahasa Indonesia dengan tema Crisp Emerald.",
   "type": "module",
   "scripts": {

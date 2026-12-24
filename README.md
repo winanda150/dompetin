@@ -41,15 +41,15 @@ Seluruh data pengguna tersinkronisasi secara _real-time_ lintas **Mobile, Tablet
       <ul>
         <li><strong>Email/Kata Sandi &amp; Google Sign-In:</strong> Mendukung masuk cepat via Google maupun pendaftaran akun email dengan validasi input ketat.</li>
         <li><strong>Ingat Sesi Saya (Default Aktif):</strong> Peralihan otomatis antara <code>browserLocalPersistence</code> dan <code>browserSessionPersistence</code>.</li>
-        <li><strong>Lupa Kata Sandi Terpadu:</strong> Alur reset sandi dalam satu kartu bersama persetujuan <em>Terms of Service &amp; Privacy Policy</em> lewat modal legal interaktif.</li>
+        <li><strong>Lupa Kata Sandi Terpadu:</strong> Alur reset sandi dalam satu kartu bersama persetujuan <em>Syarat &amp; Ketentuan</em> serta <em>Kebijakan Privasi</em> lewat modal legal interaktif.</li>
       </ul>
     </td>
     <td width="50%">
       <h3>🏠 2. Beranda &amp; Ringkasan Saldo</h3>
       <ul>
-        <li><strong>Total Saldo Bersih &amp; Mode Privasi:</strong> Ikon mata khusus untuk menyembunyikan nominal hanya pada box Total Saldo Bersih.</li>
+        <li><strong>Total Saldo Bersih &amp; Mode Privasi:</strong> Ikon mata untuk menyembunyikan seluruh nominal saldo, pemasukan, pengeluaran, dompet, anggaran, target, serta transaksi terbaru di Beranda.</li>
         <li><strong>Sapaan Kontekstual:</strong> Sapaan waktu real-time dengan nama lengkap pengguna dan ringkasan Pemasukan &amp; Pengeluaran bulanan.</li>
-        <li><strong>Widget Terintegrasi:</strong> Daftar 4 dompet teratas, filter cepat Transaksi Terbaru, status Batas Belanja, dan Target Tabungan prioritas beserta setoran cepat.</li>
+        <li><strong>Widget Terintegrasi &amp; Fokus Dompet:</strong> Daftar 4 dompet teratas (klik kartu langsung menyorot dompet tersebut di <em>Dompet &amp; Rekening</em>), filter cepat Transaksi Terbaru, status Batas Belanja, dan Target Tabungan prioritas beserta setoran cepat.</li>
       </ul>
     </td>
   </tr>
@@ -75,7 +75,7 @@ Seluruh data pengguna tersinkronisasi secara _real-time_ lintas **Mobile, Tablet
     <td width="50%">
       <h3>📊 5. Laporan &amp; Batas Anggaran</h3>
       <ul>
-        <li><strong>Tren Arus Kas 3 &amp; 6 Bulan:</strong> Grafik perbandingan bulanan bebas kedipan (<em>zero-flicker</em>) dengan <em>empty state</em> informatif bagi pengguna baru.</li>
+        <li><strong>Tren Arus Kas 3 &amp; 6 Bulan:</strong> Grafik perbandingan bulanan bebas kedipan (<em>zero-flicker</em>) dengan rekonsiliasi <em>real-time</em> dari transaksi, <em>auto-heal</em> dokumen <code>budgets</code>, dan <em>empty state</em> bagi pengguna baru.</li>
         <li><strong>Pemantauan 6 Kategori Anggaran:</strong> Indikator status otomatis (<code>Aman</code>, <code>Mendekati batas</code> &ge; 85%, <code>Melewati batas</code> &ge; 100%).</li>
         <li><strong>Modal Atur Batas Anggaran:</strong> Penyesuaian batas belanja bulanan per kategori secara fleksibel dan real-time.</li>
       </ul>
@@ -99,11 +99,11 @@ Seluruh data pengguna tersinkronisasi secara _real-time_ lintas **Mobile, Tablet
       </ul>
     </td>
     <td width="50%">
-      <h3>📱 8. Responsif Lintas Perangkat &amp; Offline</h3>
+      <h3>📱 8. Akun, Pengaturan &amp; Sinkronisasi Offline</h3>
       <ul>
-        <li><strong>Adaptif Mobile hingga Ultrawide:</strong> Layout responsif penuh dari Smartphone, Tablet, hingga Desktop dengan batas ergonomis <code>max-w-[1440px]</code>.</li>
-        <li><strong>Navigasi Halus &amp; Terkunci:</strong> <em>Fixed Left Sidebar</em> tanpa scrollbar terlihat di Desktop serta <em>Bottom Navigation</em> 4 tab di Mobile/Tablet dengan <em>scroll-to-top</em> mulus.</li>
-        <li><strong>Offline-First Sync:</strong> Tetap responsif saat jaringan terputus berkat cache lokal Firestore dan banner indikator status offline.</li>
+        <li><strong>Halaman Akun Terpusat (Mobile, Tablet, Desktop):</strong> Pengelolaan profil, ubah nama tampilan, lencana metode masuk kondisional (<em>Email &amp; Sandi</em> vs <em>Google</em>), atur ulang kata sandi, serta aksi keluar akun.</li>
+        <li><strong>Navigasi Cerdas 4 Tab (<code>Beranda · Transaksi · Anggaran · Akun</code>):</strong> <em>Fixed Left Sidebar</em> di Desktop dengan profil klik ke <em>Akun</em> serta <em>Bottom Navigation</em> Mobile/Tablet yang ringkas.</li>
+        <li><strong>Antrean Offline Otomatis &amp; Service Worker:</strong> Tetap dapat diakses saat offline; transaksi, dompet, anggaran, dan target disimpan sementara di IndexedDB secara senyap lalu disinkronkan ke Firebase dan dibersihkan otomatis saat kembali online.</li>
       </ul>
     </td>
   </tr>
@@ -128,6 +128,7 @@ flowchart TD
         P4["LaporanAnggaran"]
         P5["DompetRekening"]
         P6["TargetTabungan"]
+        P7["Akun"]
     end
 
     AppShell --> P1
@@ -136,6 +137,7 @@ flowchart TD
     AppShell --> P4
     AppShell --> P5
     AppShell --> P6
+    AppShell --> P7
 
     subgraph DataLayer["State, Validasi & Services"]
         FinanceCtx["FinanceContext<br/>(Realtime Listeners + Cache)"] --> Validators["schemaValidators.ts"]
@@ -195,10 +197,12 @@ dompetin/
 │
 ├── 📁 .github/                            # Template Issues, Dependabot, & workflow CI GitHub Actions
 ├── 📁 public/
-│   └── 🎨 favicon.svg                     # Logo resmi Dompetin (UI, tab browser, PDF, & Excel)
+│   ├── 🎨 favicon.svg                     # Logo resmi Dompetin monogram D (UI, PDF, & Excel)
+│   ├── 🖼️ favicon.ico / icon-*.png        # Ikon multi-size, apple-touch-icon, PWA, & og-image.png
+│   └── 🔤 fonts/                          # Font lokal (Plus Jakarta Sans, Instrument Sans, Spline Sans Mono, Material Symbols)
 │
 ├── 📁 docs/                               # Dokumentasi lengkap produk, UX, desain, database, & arsitektur
-│   ├── 📘 PRD.md                          # Product Requirements Document (Fitur F1–F7)
+│   ├── 📘 PRD.md                          # Product Requirements Document (Fitur F1–F8)
 │   ├── 🔍 UX-RESEARCH.md                  # Persona, problem statement, & edge cases
 │   ├── 🗺️ USER-FLOW.md                    # Peta navigasi SPA, alur transaksi, & alur ekspor
 │   ├── 🎨 DESIGN.md                       # Ringkasan sistem desain & katalog komponen
@@ -206,21 +210,23 @@ dompetin/
 │   ├── 🗄️ DATABASE.md                     # Skema Firestore, runTransaction, indeks, & rules
 │   └── 🏗️ ARCHITECTURE.md                 # Arsitektur sistem, export engine, & deployment
 │
+├── 📁 releases/                           # Catatan rilis resmi (v1.0.0.md, v1.1.0.md, v1.2.0.md)
+│
 ├── 📁 src/
-│   ├── 📄 App.tsx                         # AuthGate, lazy-loading 7 halaman, & router SPA `/`
-│   ├── 🎨 index.css                       # Token CSS Crisp Emerald, @layer ikon, & @media print
-│   ├── 🚀 main.tsx                        # Entry point React & mount root aplikasi
+│   ├── 📄 App.tsx                         # AuthGate, lazy-loading halaman, & router SPA `/`
+│   ├── 🎨 index.css                       # Token CSS Crisp Emerald, @layer ikon, custom scrollbar, & @media print
+│   ├── 🚀 main.tsx                        # Entry point React, mount root, & registrasi Service Worker
 │   ├── ⚙️ config/firebase.ts              # Inisialisasi Firebase Auth, Firestore Cache, & Emulator
 │   ├── 🧠 context/                        # AuthContext, FinanceContext, NavigationContext
-│   ├── 🧩 components/                     # AppShell, DompetinLogo, Icon, ModalDialog,
+│   ├── 🧩 components/                     # AppShell, DompetinLogo, Icon, LegalDocumentModal, ModalDialog,
 │   │                                      # GoalDepositModal, TransactionRow, PrintableRecapReport
-│   ├── 📄 pages/                          # Beranda, CatatTransaksi, DompetRekening,
+│   ├── 📄 pages/                          # Akun, Beranda, CatatTransaksi, DompetRekening,
 │   │                                      # LaporanAnggaran, MasukDaftar, RiwayatTransaksi, TargetTabungan
 │   ├── 🔌 services/                       # authService, walletService, transactionService,
-│   │                                      # budgetService, goalService, schemaValidators
+│   │                                      # budgetService, goalService, offlineQueue, schemaValidators
 │   ├── 📐 types/finance.ts                # Tipe domain & konstanta kategori/dompet
 │   ├── 🛠️ utils/                          # formatCurrency, dateGrouping, exportRecap, & unit tests
-│   └── 🧪 __tests__/                      # Integration tests alur 7 halaman SPA
+│   └── 🧪 __tests__/                      # Integration tests alur 8 halaman SPA
 │
 ├── 🤝 CODE_OF_CONDUCT.md                  # Standar etika interaksi komunitas di repositori
 ├── 🔒 .env* / .vscode/                    # (Lokal - diabaikan .gitignore) Variabel lingkungan & pengaturan editor
@@ -252,7 +258,7 @@ Repositori ini dirancang agar aman ditampilkan sebagai kode sumber publik sekali
 
 | Dokumen                                                          | Deskripsi                                                                              |
 | :--------------------------------------------------------------- | :------------------------------------------------------------------------------------- |
-| [PRD (`docs/PRD.md`)](docs/PRD.md)                               | Spesifikasi produk, target metrik, dan _acceptance criteria_ fitur F1–F7               |
+| [PRD (`docs/PRD.md`)](docs/PRD.md)                               | Spesifikasi produk, target metrik, dan _acceptance criteria_ fitur F1–F8               |
 | [Riset UX (`docs/UX-RESEARCH.md`)](docs/UX-RESEARCH.md)          | Persona pengguna, _problem statement_, analisis kompetitor, dan _edge cases_           |
 | [Alur Pengguna (`docs/USER-FLOW.md`)](docs/USER-FLOW.md)         | Peta navigasi SPA, alur interaksi inti, dan alur ekspor PDF/Excel                      |
 | [Ringkasan Desain (`docs/DESIGN.md`)](docs/DESIGN.md)            | Sistem desain _Crisp Emerald_, breakpoint responsif, dan katalog komponen              |
