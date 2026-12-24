@@ -10,7 +10,7 @@
 | :--- | :--- | :--- |
 | **Bahasa Utama** | **TypeScript (`^5.7.3`)**, **HTML5**, **CSS3** | Logika aplikasi yang *type-safe*, struktur antarmuka semantik, dan tata letak responsif |
 | **Framework & Build** | **React (`^19.0.0`)** + **Vite (`^6.2.0`)** | Komponen UI modular, *lazy loading* halaman, dan kompilasi target `es2022` dengan *manual chunking* (`vendor`, `firebase`) |
-| **Styling & Ikon** | **Tailwind CSS (`^3.4.17`)** + **Material Symbols Outlined** | Sistem token tema *Crisp Emerald*, *custom scrollbar*, font lokal (`woff2`), dan ikonografi seragam (`smartphone` untuk E-Wallet) |
+| **Styling & Ikon** | **Tailwind CSS (`^3.4.17`)** + **Material Symbols SVG** | Sistem token tema *Crisp Emerald*, *custom scrollbar*, font teks lokal (`woff2`), dan ikonografi SVG inline dari `@material-symbols/svg-400` (`smartphone` untuk E-Wallet) |
 | **Autentikasi** | **Firebase Authentication (`firebase ^11.4.0`)** | Login Email/Sandi (dengan opsi *Remember Session*), *Lupa Kata Sandi*, dan *Google OAuth 2.0 Sign-In* |
 | **Database & Sync** | **Cloud Firestore** + **IndexedDB Persistent Cache** | Penyimpanan dokumen *real-time* (`onSnapshot`), konsistensi atomik (`runTransaction`), rekonsiliasi *auto-heal* anggaran, dan cache multi-tab (`persistentMultipleTabManager`) |
 | **Ekspor Laporan** | **`write-excel-file` (`^4.1.21`)** + **CSS `@media print`** | Ekspor workbook Excel `.xlsx` 3 sheet berformula & ikon monogram `D`, serta cetak PDF A4 terstruktur |
@@ -96,20 +96,20 @@ dompetin/
 │   ├── apple-touch-icon.png        # Ikon layar utama iOS (180x180)
 │   ├── icon-192.png / icon-512.png # Ikon PWA manifest.webmanifest
 │   ├── og-image.png                # Preview tautan media sosial (1200x630)
-│   └── fonts/                      # Font lokal preload (Plus Jakarta Sans, Instrument Sans, Spline Sans Mono, Material Symbols)
+│   └── fonts/                      # Font teks lokal (Plus Jakarta Sans, Instrument Sans, Spline Sans Mono)
 ├── docs/                           # Dokumentasi produk, UX, desain, database, & arsitektur
-├── releases/                       # Catatan rilis versi (v1.0.0.md, v1.1.0.md)
+├── releases/                       # Catatan rilis versi (v1.0.0.md, v1.1.0.md, v1.2.0.md)
 ├── src/
 │   ├── App.tsx                     # Root AuthGate, lazy-loading 5 halaman, & normalisasi path `/`
 │   ├── main.tsx                    # Entry point React 19
-│   ├── index.css                   # Token CSS variables, @layer ikon, custom scrollbar, & @media print
+│   ├── index.css                   # Token CSS variables, custom scrollbar, modal @container, & @media print
 │   ├── assets/ilustrasi-dompetin.webp
 │   ├── config/firebase.ts          # Inisialisasi Firebase Auth, Firestore Persistent Cache, & Emulator
 │   ├── types/finance.ts            # Tipe domain & konstanta (WALLET_TYPE_ICONS.ewallet = 'smartphone')
 │   ├── context/                    # AuthContext, FinanceContext, NavigationContext
-│   ├── services/                   # authService, userProfileInit, walletService, transactionService, budgetService, goalService, schemaValidators
+│   ├── services/                   # authService, userProfileInit, walletService, transactionService, budgetService, goalService, offlineQueue, schemaValidators
 │   ├── utils/                      # formatCurrency, dateGrouping, exportRecap, & financeLogic.test.ts
-│   ├── components/                 # AppShell, DompetinLogo, Icon, ModalDialog, TransactionRow, GoalDepositModal, PrintableRecapReport, DataStateViews
+│   ├── components/                 # AppShell, DompetinLogo, Icon, materialSymbolIcons, ModalDialog, TransactionRow, GoalDepositModal, PrintableRecapReport, DataStateViews
 │   ├── pages/                      # MasukDaftar, Beranda, CatatTransaksi, RiwayatTransaksi, LaporanAnggaran, DompetRekening, TargetTabungan, Akun
 │   └── __tests__/appFlows.integration.test.tsx
 ├── .gitignore                      # Memblokir .env*, .vscode/, file konfigurasi/rules Firebase privat, & artefak lokal

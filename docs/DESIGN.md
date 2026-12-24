@@ -9,7 +9,7 @@
 | **Warna Utama** | Emerald Deep (`#005F49`) & Warm Amber (`#904D00` / `#FE932C`) |
 | **Latar Dasar** | Soft Mint Surface (`#F6FAF6`) & Pure Card (`#FFFFFF`) |
 | **Tipografi** | Plus Jakarta Sans (`600;700`) • Instrument Sans (`400;500;600;700`) • Spline Sans Mono (`500;600`) |
-| **Ikonografi** | Material Symbols Outlined (`16px`–`24px`, terbungkus di `@layer components`, E-Wallet seragam `smartphone`) |
+| **Ikonografi** | Material Symbols SVG inline (`@material-symbols/svg-400` via `Icon.tsx`, E-Wallet seragam `smartphone`) |
 | **Scrollbar** | Custom Crisp Emerald `thin` (`#0D7A5F` / `#F0F5F0`, `prefers-contrast: more`) |
 
 ---

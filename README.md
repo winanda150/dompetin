@@ -199,7 +199,7 @@ dompetin/
 ├── 📁 public/
 │   ├── 🎨 favicon.svg                     # Logo resmi Dompetin monogram D (UI, PDF, & Excel)
 │   ├── 🖼️ favicon.ico / icon-*.png        # Ikon multi-size, apple-touch-icon, PWA, & og-image.png
-│   └── 🔤 fonts/                          # Font lokal (Plus Jakarta Sans, Instrument Sans, Spline Sans Mono, Material Symbols)
+│   └── 🔤 fonts/                          # Font teks lokal (Plus Jakarta Sans, Instrument Sans, Spline Sans Mono)
 │
 ├── 📁 docs/                               # Dokumentasi lengkap produk, UX, desain, database, & arsitektur
 │   ├── 📘 PRD.md                          # Product Requirements Document (Fitur F1–F8)
@@ -214,12 +214,12 @@ dompetin/
 │
 ├── 📁 src/
 │   ├── 📄 App.tsx                         # AuthGate, lazy-loading halaman, & router SPA `/`
-│   ├── 🎨 index.css                       # Token CSS Crisp Emerald, @layer ikon, custom scrollbar, & @media print
+│   ├── 🎨 index.css                       # Token CSS Crisp Emerald, custom scrollbar, modal @container, & @media print
 │   ├── 🚀 main.tsx                        # Entry point React, mount root, & registrasi Service Worker
 │   ├── ⚙️ config/firebase.ts              # Inisialisasi Firebase Auth, Firestore Cache, & Emulator
 │   ├── 🧠 context/                        # AuthContext, FinanceContext, NavigationContext
-│   ├── 🧩 components/                     # AppShell, DompetinLogo, Icon, LegalDocumentModal, ModalDialog,
-│   │                                      # GoalDepositModal, TransactionRow, PrintableRecapReport
+│   ├── 🧩 components/                     # AppShell, DompetinLogo, Icon, materialSymbolIcons, LegalDocumentModal,
+│   │                                      # ModalDialog, GoalDepositModal, TransactionRow, PrintableRecapReport
 │   ├── 📄 pages/                          # Akun, Beranda, CatatTransaksi, DompetRekening,
 │   │                                      # LaporanAnggaran, MasukDaftar, RiwayatTransaksi, TargetTabungan
 │   ├── 🔌 services/                       # authService, walletService, transactionService,

@@ -221,7 +221,7 @@ rounded:
 - **Transisi:** Perubahan status interaktif `120ms ease-out`, masuk permukaan/progress `220ms cubic-bezier(0.2, 0, 0, 1)`, keluar `150ms cubic-bezier(0.3, 0, 1, 1)`. Otomatis dinonaktifkan saat `@media (prefers-reduced-motion: reduce)`.
 - **Custom Scrollbar Crisp Emerald (v1.1.0):** Menggunakan `scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track)` (`#0D7A5F` / `#F0F5F0`) dan `scrollbar-width: thin` pada kontainer gulir (`src/index.css`) dengan dukungan mode kontras tinggi (`prefers-contrast: more` → `#002E22` / `#FFFFFF`), serta `.scrollbar-none` pada sidebar kiri. Pada kanvas mockup HTML statis di Stitch, scrollbar `html` disembunyikan agar presentasi artboard bersih.
 - **Scroll Isolation:** Sidebar kiri menggunakan `.scrollbar-none overflow-y-auto overscroll-y-contain`; navigasi bawah menggunakan `touch-none overscroll-y-contain` + *listener* non-pasif `wheel`/`touchmove`; `<dialog:modal>` menerapkan `overscroll-behavior: contain`.
-- **Ikon Layering:** `.material-symbols-outlined` dan `.material-symbols-filled` dideklarasikan di dalam `@layer components` agar utilitas Tailwind (`hidden`, `sm:hidden`, `sm:inline-flex`) selalu memiliki prioritas lebih tinggi.
+- **Ikon SVG Inline:** `Icon` (`src/components/Icon.tsx`) merender Material Symbols Outlined & Filled langsung sebagai `<svg>` inline dari peta path di `src/components/materialSymbolIcons.ts` (`@material-symbols/svg-400`), tanpa memuat file font `.woff2` terpisah sehingga utilitas ukuran/visibilitas Tailwind langsung berlaku dan bebas *cache* font lama.
 - **Media Print (`@media print`):** `@page { size: A4 portrait; margin: 0; }` dengan `print-color-adjust: exact` sehingga ekspor PDF bebas dari header/footer URL browser dan merender warna *Crisp Emerald* secara akurat.
 
 ```yaml
@@ -253,7 +253,7 @@ motion:
 | :--- | :--- | :--- |
 | **AppShell** | `src/components/AppShell.tsx` | Shell responsif (Sidebar desktop 240px dengan profil klik ke Akun, Bottom Nav 4 tab **Beranda · Transaksi · Anggaran · Akun**, *smooth scroll to top* tab aktif, banner *offline*, & *ToastViewport*) |
 | **DompetinLogoIcon** | `src/components/DompetinLogo.tsx` | Render logo resmi monogram `D` (`/favicon.svg`) tanpa pembulatan atau border tambahan |
-| **Icon** | `src/components/Icon.tsx` | Pembungkus Material Symbols Outlined dengan dukungan `filled`, `size`, & aksesibilitas |
+| **Icon** | `src/components/Icon.tsx` | Merender SVG inline Material Symbols (Outlined & Filled) dari `materialSymbolIcons.ts` dengan dukungan `size` & aksesibilitas |
 | **ModalDialog** | `src/components/ModalDialog.tsx` | Modal berbasis elemen native `<dialog>` (*Bottom Sheet* penuh `max-sm:max-w-full` di mobile, dialog terpusat di tablet/desktop) |
 | **TransactionRow** | `src/components/TransactionRow.tsx` | Baris mutasi transaksi konsisten dengan ikon kategori, dompet, waktu, dan nominal `tabular-nums` |
 | **GoalDepositModal** | `src/components/GoalDepositModal.tsx` | Modal setoran cepat ke target tabungan (chip `+100rb`..`+1jt` & `Lunasi sisa`, dipakai di Beranda & Target Tabungan) |
