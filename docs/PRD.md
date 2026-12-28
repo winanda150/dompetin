@@ -6,7 +6,7 @@
 | :--- | :--- |
 | **Nama Produk** | Dompetin |
 | **Kategori Aplikasi** | Web Application Dashboard (Pengelolaan Keuangan Pribadi) |
-| **Versi** | `v1.2.0` (Production-Ready SPA) |
+| **Versi** | `v1.3.0` (Production-Ready SPA) |
 | **Target Platform** | Aplikasi Web Responsif Penuh (Mobile `<640px`, Tablet `640–1023px`, Desktop `1024px–1440px+`) |
 | **Bahasa & Mata Uang** | Bahasa Indonesia / Rupiah (`IDR`) |
 | **Infrastruktur** | React 19 + TypeScript + Vite 6 + Tailwind CSS 3 + Firebase 11 (Auth & Cloud Firestore) + `write-excel-file` |
@@ -17,7 +17,7 @@
 ## 1. Latar Belakang & Masalah Pengguna
 Banyak mahasiswa (usia 18+ yang belum bekerja) maupun pekerja muda di Indonesia berhenti mencatat keuangan di tengah bulan karena aplikasi yang ada terasa seperti *spreadsheet* akuntansi yang rumit. Uang saku atau gaji mereka masuk ke rekening bank (*Bank BCA*), sementara pengeluaran harian tersebar di e-wallet (*GoPay*, *OVO*) dan uang tunai, sehingga sulit mengetahui total saldo bersih, sisa batas belanja, maupun rekap transaksi bulanan secara cepat.
 
-### Solusi Dompetin (v1.2.0)
+### Solusi Dompetin (v1.3.0)
 1. **Catat Cepat (< 5 Detik):** Formulir fokus dengan *quick amount chips* (`+10rb` s.d. `+100rb`), pilihan sumber dana satu ketuk, dan pratinjau **Ringkasan Transaksi** sebelum simpan.
 2. **Satu Pandangan Terpadu & Privasi:** Total saldo bersih dengan tombol privasi ikon mata (menyembunyikan seluruh nominal sensitif di Beranda), arus kas bulanan, kartu dompet yang langsung memilih & menyorot dompet tujuan di *Dompet & Rekening*, anggaran, dan target tabungan.
 3. **Sinkronisasi Real-Time, Rekonsiliasi Anggaran & Offline-First:** Perubahan tersinkronisasi lintas perangkat via Firestore `onSnapshot`. Saat internet mati (*offline*), pencatatan transaksi maupun pengelolaan dompet tetap berjalan dan disimpan sementara di penyimpanan lokal secara senyap di latar belakang, lalu otomatis disinkronkan ke Firebase dan dibersihkan dari lokal begitu kembali *online*. Sistem juga menghitung ulang **Total Pengeluaran**, **Total Pemasukan**, serta **Anggaran Per Kategori** langsung dari koleksi `transactions` disertai perbaikan otomatis (*auto-heal*) dokumen `budgets`.
@@ -43,7 +43,7 @@ Banyak mahasiswa (usia 18+ yang belum bekerja) maupun pekerja muda di Indonesia 
 - **Kemampuan:**
   - Logo SVG resmi monogram `D` (`favicon.svg`) dengan wadah putih bersih pada panel hijau tua (Tablet & Desktop).
   - Login dengan **Email + Kata Sandi**, tombol tampil/sembunyikan kata sandi, dan checkbox **Ingat sesi saya di perangkat ini** (default tercentang, memilih `browserLocalPersistence` vs `browserSessionPersistence`).
-  - Pendaftaran akun baru dengan **Nama Lengkap**, **Email**, **Kata Sandi**, serta checkbox wajib persetujuan **Syarat & Ketentuan dan Kebijakan Privasi** yang membuka modal dokumen legal berbahasa Indonesia.
+  - Pendaftaran akun baru dengan **Nama Lengkap**, **Tanggal Lahir (opsional)**, **Email**, **Kata Sandi**, serta checkbox wajib persetujuan **Syarat & Ketentuan dan Kebijakan Privasi** yang membuka modal dokumen legal berbahasa Indonesia.
   - Alur **Lupa Kata Sandi** langsung di dalam kartu dengan pengiriman tautan reset via Firebase Auth, tombol *Kirim ulang tautan*, dan *Kembali ke Masuk*.
   - Login satu ketuk dengan **Google Sign-In** (*Lanjutkan dengan Google*).
 - **Acceptance Criteria:**
@@ -108,15 +108,18 @@ Banyak mahasiswa (usia 18+ yang belum bekerja) maupun pekerja muda di Indonesia 
   - Modal **Tambah tabungan** (setoran atomik dari saldo dompet ke target dengan chip `+100rb`..`+1jt` & `Lunasi sisa`) dan modal **Buat target baru** (*Nama Target*, *Target Nominal*, *Target Tercapai*, dan pemilih 6 **Ikon kategori target**).
   - Pada Mobile & Tablet, membuka *Dompet & Rekening* atau *Target Tabungan* (dari kartu Beranda maupun menu *Keuangan & Aset* di *Akun*) mempertahankan konteks navigasi sebelumnya.
 
-### F8. Akun & Pengaturan (`src/pages/Akun/index.tsx`)
-- **Deskripsi:** Pusat pengelolaan profil pengguna, keamanan akun, akses keuangan sekunder (Mobile/Tablet), informasi legal, dan keluar akun.
+### F8. Akun, Pengaturan & Tema Avatar Otomatis (`src/pages/Akun/index.tsx`)
+- **Deskripsi:** Pusat pengelolaan profil pengguna, keamanan akun, akses keuangan sekunder (Mobile/Tablet), informasi legal, lencana Developer, tema avatar musiman/ulang tahun otomatis, dan keluar akun.
 - **Kemampuan:**
-  - Kartu profil menampilkan avatar inisial, **Nama lengkap**, **Email terdaftar**, serta lencana metode autentikasi kondisional (**Masuk dengan Email & Sandi** atau **Masuk dengan Google**).
-  - Fitur **Ubah nama** untuk memperbarui nama tampilan akun di seluruh Dompetin.
+  - Kartu profil menampilkan avatar berbingkai medali dinamis (`UserAvatar`) + lencana tema aktif (`AvatarThemeBadge`), **Nama lengkap**, **Email terdaftar**, tanggal lahir (pada Mobile), serta lencana metode autentikasi kondisional dengan ikon `mail` (**Email & Kata Sandi** / **Email & Sandi**) atau logo **Google** (**Google**).
+  - Fitur **Ubah nama & Tanggal Lahir** (`birthDate` format `YYYY-MM-DD`) untuk memperbarui nama tampilan dan tanggal lahir di seluruh Dompetin (termasuk antrean simpan *offline*).
+  - **Sinkronisasi Avatar Sidebar Desktop:** Avatar mini di footer *sidebar* kiri desktop pada seluruh halaman utama otomatis mengikuti bingkai medali dan ornamen tema yang sedang aktif.
+  - **Sistem Lencana Developer & 5 Tema Avatar Musiman:** Aktivasi otomatis mengikuti zona waktu lokal perangkat (`00:00–23:59` **WIB**, **WITA**, atau **WIT**) dan berganti tepat tengah malam lokal dengan urutan prioritas: (1) **Happy Birthday** (`1 hari`, tepat `MM-DD` `birthDate` pengguna), (2) **Idulfitri** (`3 hari`: *override* opsional `appConfig/seasonalHolidays` → sinkronisasi otomatis `/api/seasonal-holidays` dari Google Calendar resmi ID + API SKB 3 Menteri → tabel **SKB 3 Menteri** **20–22 Maret 2026** & **9–11 Maret 2027** → *fallback* **1–3 Syawal** kalender Hijriah `islamic-umalqura`), (3) **Hari Natal** (`2 hari`: **24–25 Desember**), (4) **Tahun Baru** (`2 hari`: **31 Desember – 1 Januari** dengan angka tahun dinamis `2027`, `2028`, `2029`, dst.), (5) **17 Agustus** (`3 hari`: **16–18 Agustus**), dan **Default** (`Developer` untuk `role === "developer"` atau avatar lingkaran standar).
+  - **Auto-Backfill Schema Lintas Koleksi (`schemaBackfill.ts`):** Saat akun lama membuka aplikasi atau menerima snapshot server, field schema terbaru pada `users/{uid}` (`role`, `birthDate`, `currency`) beserta seluruh subkoleksi (`wallets`, `transactions`, `budgets`, `savingGoals`) otomatis dilengkapi di Firestore tanpa menimpa data lama.
   - Bagian **Keuangan & Aset** (Mobile & Tablet) sebagai pintasan menuju **Dompet & Rekening** dan **Target Tabungan**.
   - Bagian **Keamanan & Akun**: tombol **Atur Ulang Kata Sandi** untuk mengirim tautan pemulihan ke email terdaftar (hanya tampil/aktif untuk akun **Email & Sandi**; disembunyikan atau diganti keterangan non-klik bagi akun **Google** karena kata sandi dikelola oleh Google).
   - Indikator status **Sinkronisasi Cloud** (*Real-time Firebase*) dan **Simpan Offline** (*Siap*).
-  - **Informasi Legal & Versi**: tautan **Syarat & Ketentuan**, **Kebijakan Privasi**, serta **Versi Aplikasi Web** (`v1.2.0`), diikuti tombol **Keluar dari akun**.
+  - **Informasi Legal & Versi**: tautan **Syarat & Ketentuan**, **Kebijakan Privasi**, serta **Versi Aplikasi Web** (`v1.3.0`), diikuti tombol **Keluar dari akun**.
   - *(Pengaturan sembunyikan saldo tetap terpusat di ikon mata pada halaman Beranda agar tidak duplikatif.)*
 
 ---
@@ -125,4 +128,4 @@ Banyak mahasiswa (usia 18+ yang belum bekerja) maupun pekerja muda di Indonesia 
 - **Responsivitas Penuh & Ergonomi:** Melebar penuh di mobile, tablet, dan desktop, dengan batas atas nyaman `max-w-[1440px]` untuk monitor *ultrawide*; padding vertikal ringkas; dan penyesuaian khusus `1024px–1279px`.
 - **Navigasi Cerdas, Scrollbar & Judul Halaman:** Mengetuk ulang tab navigasi yang sedang aktif menggulir mulus ke atas (*smooth scroll*); sidebar kiri menggulir independen tanpa scrollbar terlihat; navigasi bawah terkunci dari *scroll chaining*; *custom scrollbar* ramping Crisp Emerald (`#0D7A5F` / `#F0F5F0`) dengan dukungan `prefers-contrast: more`; dan pemisah judul tab browser standar `-`.
 - **Keamanan & Privasi:** Validasi skema ketat di `firestore.rules`, normalisasi payload di `schemaValidators.ts`, sanitasi formula spreadsheet, header keamanan di `vercel.json`, dan pemblokiran file kredensial/konfigurasi Firebase di `.gitignore`.
-- **Dukungan Offline & Kualitas Kode:** *Firestore IndexedDB persistent cache* multi-tab + antrean simpan lokal latar belakang yang otomatis menyinkronkan catatan transaksi dan dompet ke Firebase lalu membersihkan antrean lokal saat kembali *online*, serta verifikasi otomatis `tsc -b && vite build` dan test Vitest (`financeLogic.test.ts` & `appFlows.integration.test.tsx`).
+- **Dukungan Offline & Kualitas Kode:** *Firestore IndexedDB persistent cache* multi-tab + antrean simpan lokal latar belakang yang otomatis menyinkronkan catatan transaksi, pembaruan profil, dan dompet ke Firebase lalu membersihkan antrean lokal saat kembali *online*, cache jadwal hari raya di `localStorage`, serta verifikasi otomatis `tsc -b && vite build` dan 8 suite test Vitest (48 pengujian).

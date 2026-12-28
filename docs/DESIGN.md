@@ -1,6 +1,6 @@
 # Design System Documentation - Dompetin
 
-> **Tema Visual:** *Crisp Emerald*, sistem desain untuk **Dompetin v1.2.0** (*Web Application Dashboard* pengelolaan keuangan pribadi) yang minimalis, hangat, tenang, dan konsisten mulai dari tampilan Mobile, Tablet, Desktop, hingga dokumen hasil ekspor **PDF** dan **Excel (`.xlsx`)**.
+> **Tema Visual:** *Crisp Emerald*, sistem desain untuk **Dompetin v1.3.0** (*Web Application Dashboard* pengelolaan keuangan pribadi) yang minimalis, hangat, tenang, dan konsisten mulai dari tampilan Mobile, Tablet, Desktop, hingga dokumen hasil ekspor **PDF** dan **Excel (`.xlsx`)**.
 
 | Token Sistem | Nilai Standar |
 | :--- | :--- |
@@ -81,7 +81,8 @@ Token warna didefinisikan menggunakan CSS custom properties RGB di `src/index.cs
 3. **Chip & Controls:** *Filter Chip* (*Semua*, *Pengeluaran*, *Pemasukan*), *Period Chip* (*Des 2026*, *Nov 2026*, *Okt 2026*), *Month Select Dropdown* (Riwayat Transaksi), *Trend Range Toggle* (*3 Bulan* / *6 Bulan*), *Quick Nominal Chip* (`+10rb`..`+100rb`), dan *Quick Deposit Chip* (`+100rb`..`+1jt`, `Lunasi sisa`).
 4. **List (`TransactionRow`):** Baris transaksi kronologis dengan ikon kategori, dompet/tujuan transfer, jam, serta nominal rata kanan (`tabular-nums`).
 5. **Modal & Sheet (`ModalDialog`):** Menggunakan elemen HTML `<dialog>` native dengan `overscroll-behavior: contain` dan backdrop blur, tampil sebagai *Bottom Sheet* penuh (`max-sm:max-w-full`) di Mobile dan dialog terpusat di Tablet/Desktop untuk *Syarat & Ketentuan / Kebijakan Privasi*, *Ekspor Rekap (PDF/Excel)*, *Edit/Hapus Transaksi*, *Atur Batas Anggaran*, *Lihat Mutasi*, *Pindah Saldo*, *Tambah Dompet Baru*, *Tambah Tabungan*, dan *Buat Target Baru* (dengan pemilih 6 ikon).
-6. **Template Ekspor PDF (`PrintableRecapReport`) & Excel (`exportRecap.ts`):**
+6. **Komponen Avatar Bertema & Lencana (`UserAvatar` & `AvatarThemeBadge`):** Mendukung 3 ukuran (`sm` di sidebar desktop `36px`/`42px`, `md` di Akun Mobile `48px`/`58px`, `lg` di Akun Tablet/Desktop `64px`/`76px`) dengan lingkaran gradien zamrud gelap (`#059669 → #006948 → #022C22`), bingkai medali emas tipis 3 permata, lencana pill gradien, serta 6 ornamen SVG 3D (*Mahkota Developer*, *Topi Pesta Happy Birthday*, *Ketupat & Hilal Idulfitri*, *Topi Santa Beludru Natal*, *Plakat Tahun Baru Dinamis*, dan *Pita Merah-Putih 17 Agustus*).
+7. **Template Ekspor PDF (`PrintableRecapReport`) & Excel (`exportRecap.ts`):**
    - **PDF:** A4 portrait tanpa margin browser (`@page { margin: 0 }`), aksen atas `#005F49`, kop berlogo monogram `D` + badge `REKAP RESMI`, kotak metadata kanan berzona waktu (`WIB`/`WITA`/`WIT`), 3 kartu ringkasan arus kas, grid arus per dompet, tabel 6 kolom bergaris pemisah vertikal dengan header rata tengah `font-bold`, subtotal, dan *footer* penuh di bawah halaman (`Dompetin - Pengelolaan Keuangan Pribadi` | `Halaman 1 dari 1`).
    - **Excel (`.xlsx`):** Workbook 3 sheet (`Transaksi`, `Ringkasan Kategori`, `Saldo Dompet`) dengan ikon monogram `D` di `A1`, AutoFilter di baris header, padding teks `indent: 1`, warna sel semantik, dan formula aktif (`SUMIF`, `SUM`, `=C-D`, `=D/C`).
 

@@ -171,12 +171,46 @@ const mockUpdateDisplayName = vi.fn(async (displayName: string) => {
   }
   return clean;
 });
+const mockUpdateProfileInfo = vi.fn(
+  async (input: { displayName: string; birthDate?: string | null }) => {
+    const clean = input.displayName.trim();
+    const nextBirth =
+      input.birthDate !== undefined
+        ? input.birthDate || null
+        : testStore.user?.birthDate ?? null;
+    if (testStore.user) {
+      testStore.user = {
+        ...testStore.user,
+        displayName: clean,
+        birthDate: nextBirth,
+      };
+      notifyTestStore();
+    }
+    return { displayName: clean, birthDate: nextBirth };
+  }
+);
 const mockSyncDisplayNameLocally = vi.fn((displayName: string) => {
   if (testStore.user) {
     testStore.user = { ...testStore.user, displayName };
     notifyTestStore();
   }
 });
+const mockSyncProfileLocally = vi.fn(
+  (patch: { displayName?: string; birthDate?: string | null }) => {
+    if (testStore.user) {
+      testStore.user = {
+        ...testStore.user,
+        ...(patch.displayName !== undefined
+          ? { displayName: patch.displayName }
+          : {}),
+        ...(patch.birthDate !== undefined
+          ? { birthDate: patch.birthDate }
+          : {}),
+      };
+      notifyTestStore();
+    }
+  }
+);
 
 vi.mock('../context/AuthContext', () => ({
   AuthProvider: ({ children }: { children: React.ReactNode }) => children,
@@ -189,7 +223,9 @@ vi.mock('../context/AuthContext', () => ({
     signInGoogle: vi.fn(),
     resetPassword: mockResetPassword,
     updateDisplayName: mockUpdateDisplayName,
+    updateProfileInfo: mockUpdateProfileInfo,
     syncDisplayNameLocally: mockSyncDisplayNameLocally,
+    syncProfileLocally: mockSyncProfileLocally,
     signOutUser: mockSignOutUser,
   }),
 }));
@@ -482,6 +518,9 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
       screen.getByRole('button', { name: /Buat akun Dompetin/i })
     ).toBeTruthy();
     expect(
+      screen.getByLabelText(/Tanggal lahir/i)
+    ).toBeTruthy();
+    expect(
       screen.getByRole('checkbox', {
         name: /Saya menyetujui Syarat & Ketentuan dan Kebijakan Privasi/i,
       })
@@ -718,7 +757,7 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
         { timeout: 3000 }
       )
     ).toBeTruthy();
-    expect(screen.getAllByText('v1.2.0').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('v1.3.0').length).toBeGreaterThan(0);
     expect(window.location.pathname).toBe('/');
   },
     15000
@@ -829,9 +868,9 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
       )
     ).toBeTruthy();
 
-    // Akun Email & Sandi: tombol kirim tautan reset tersedia
+    // Akun Email & Sandi: tombol kirim tautan reset tersedia & lencana Email & Kata Sandi
     expect(
-      screen.getAllByText(/Masuk dengan Email & Sandi/i).length
+      screen.getAllByText(/Email & Kata Sandi/i).length
     ).toBeGreaterThan(0);
     const resetBtns = screen.getAllByRole('button', {
       name: /Kirim tautan reset/i,
@@ -839,10 +878,14 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     fireEvent.click(resetBtns[resetBtns.length - 1]);
     expect(mockResetPassword).toHaveBeenCalledWith('raka@dompetin.test');
 
-    // Ubah nama tampilan
+    // Ubah nama tampilan & tanggal lahir
     const nameInputs = screen.getAllByLabelText(/Nama lengkap/i);
     fireEvent.change(nameInputs[nameInputs.length - 1], {
       target: { value: 'Raka Wijaya' },
+    });
+    const birthInputs = screen.getAllByLabelText(/Tanggal lahir/i);
+    fireEvent.change(birthInputs[birthInputs.length - 1], {
+      target: { value: '1998-05-14' },
     });
     fireEvent.click(
       screen.getByRole('button', { name: /Simpan perubahan/i })
@@ -850,6 +893,10 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     expect(
       (await screen.findAllByText('Raka Wijaya')).length
     ).toBeGreaterThan(0);
+    expect(mockUpdateProfileInfo).toHaveBeenCalledWith({
+      displayName: 'Raka Wijaya',
+      birthDate: '1998-05-14',
+    });
 
     // Keluar dari akun terpusat di Akun
     const logoutBtns = screen.getAllByRole('button', {
@@ -858,14 +905,15 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     fireEvent.click(logoutBtns[logoutBtns.length - 1]);
     expect(mockSignOutUser).toHaveBeenCalledTimes(1);
 
-    // Simulasikan pengguna masuk dengan Google: reset kata sandi disembunyikan
+    // Simulasikan pengguna masuk dengan Google & role developer: reset kata sandi disembunyikan & lencana Developer tampil
     testStore.user = {
       ...testStore.user!,
       authProvider: 'google.com',
+      role: 'developer',
     };
     rerender(<App />);
     expect(
-      screen.getAllByText(/Masuk dengan Google/i).length
+      screen.getAllByText('Google').length
     ).toBeGreaterThan(0);
     expect(
       screen.queryByRole('button', { name: /Kirim tautan reset/i })
@@ -873,6 +921,18 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     expect(
       screen.getByText(/Keamanan Dikelola oleh Google/i)
     ).toBeTruthy();
+
+    // Cek sinkronisasi avatar & lencana Developer pada halaman Akun & sidebar Desktop
+    const today = new Date();
+    const m = today.getMonth() + 1;
+    const d = today.getDate();
+    const isHolidayWindow =
+      (m === 12 && (d === 24 || d === 25 || d === 31)) ||
+      (m === 1 && d === 1) ||
+      (m === 8 && d >= 16 && d <= 18);
+    if (!isHolidayWindow) {
+      expect(screen.getAllByText('Developer').length).toBeGreaterThan(0);
+    }
   });
 
   it('memilih dompet yang diklik dari Beranda saat diarahkan ke halaman Dompet & Rekening', async () => {

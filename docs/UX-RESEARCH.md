@@ -3,7 +3,7 @@
 ## 1. Latar Belakang & Tujuan Produk
 Banyak pengguna di Indonesia enggan mencatat keuangan pribadi secara rutin karena aplikasi yang tersedia terasa seperti *spreadsheet* akuntansi yang padat, penuh istilah teknis, dan membutuhkan terlalu banyak langkah untuk mencatat pengeluaran harian kecil (seperti makan siang atau kopi).
 
-**Tujuan Dompetin v1.2.0 (*Web Application Dashboard* Pengelolaan Keuangan Pribadi):**
+**Tujuan Dompetin v1.3.0 (*Web Application Dashboard* Pengelolaan Keuangan Pribadi):**
 - Memangkas waktu pencatatan transaksi harian menjadi **di bawah 5 detik** dengan pratinjau dampak saldo langsung.
 - Menyatukan pantauan saldo dari banyak rekening bank, e-wallet (GoPay, OVO dengan ikon seragam `smartphone`), dan uang tunai dalam satu layar ringkas yang nyaman di Mobile, Tablet, dan Desktop.
 - Memberikan sinyal visual yang tenang sebelum batas anggaran bulanan terlampaui dengan rekonsiliasi *real-time* langsung dari transaksi, menjaga motivasi menabung, serta menyediakan ekspor laporan **PDF** dan **Excel (`.xlsx`)** yang rapi dengan identitas logo resmi monogram `D`.
@@ -96,7 +96,7 @@ Mahasiswa (usia 18+) maupun pekerja muda yang menggunakan banyak rekening bank, 
                           └─► Progres Gabungan, Tambah Setoran & Buat Target ─┘
 ```
 
-### Skenario Khusus (*Edge Cases*) yang Sudah Ditangani di Implementasi (v1.2.0)
+### Skenario Khusus (*Edge Cases*) yang Sudah Ditangani di Implementasi (v1.3.0)
 1. **Autentikasi, Sesi & Persetujuan Legal:**
    - Gagal login menampilkan pesan error Bahasa Indonesia tanpa menghapus input email.
    - Tab *Masuk* menyediakan opsi *Ingat sesi saya di perangkat ini* (default aktif); tab *Daftar* mewajibkan persetujuan *Syarat & Ketentuan dan Kebijakan Privasi* dengan modal baca dokumen.
@@ -114,7 +114,10 @@ Mahasiswa (usia 18+) maupun pekerja muda yang menggunakan banyak rekening bank, 
    - Catat, edit, dan hapus transaksi selalu menyinkronkan saldo dompet dan anggaran kategori pada bulan terkait dalam satu `runTransaction`, ditambah rekonsiliasi *real-time* dari koleksi `transactions` dan perbaikan otomatis dokumen `budgets`.
    - Pindah saldo (`type: "transfer"`) tidak memengaruhi perhitungan pemasukan/pengeluaran di laporan arus kas.
 6. **Koneksi Offline & Aksesibilitas:**
-   - *Persistent Local Cache* multi-tab Firestore menjaga pencatatan tetap berjalan saat offline, disertai banner status *offline* dan *custom scrollbar* Crisp Emerald dengan mode kontras tinggi (`prefers-contrast: more`).
+   - *Persistent Local Cache* multi-tab Firestore + antrean mutasi lokal di IndexedDB menjaga pencatatan (termasuk pembaruan nama & tanggal lahir) tetap berjalan saat offline, disertai banner status *offline* dan *custom scrollbar* Crisp Emerald dengan mode kontras tinggi (`prefers-contrast: more`).
+7. **Personalisasi Momen Khusus, Sinkronisasi Otomatis & Zona Waktu Indonesia (`WIB`/`WITA`/`WIT`):**
+   - Aktivasi otomatis 5 tema avatar musiman/ulang tahun dan lencana *Developer* selalu mengikuti waktu lokal perangkat (`00:00–23:59` WIB/WITA/WIT) disertai *timer* tengah malam lokal dan 4 lapis akurasi tanggal Idulfitri (*override* opsional `appConfig` → sinkronisasi otomatis `/api/seasonal-holidays` Google Calendar + SKB 3 Menteri → tabel bawaan SKB 3 Menteri → *1–3 Syawal* kalender Hijriah).
+   - Akun dan dokumen lama di seluruh koleksi Firestore otomatis dilengkapi field schema terbarunya melalui `schemaBackfill.ts` tanpa menimpa data eksisting.
 
 ---
 
@@ -122,7 +125,7 @@ Mahasiswa (usia 18+) maupun pekerja muda yang menggunakan banyak rekening bank, 
 
 | Entitas Data | Atribut Utama | Kebutuhan Sinkronisasi & Validasi |
 | :--- | :--- | :--- |
-| **User (`users/{uid}`)** | `uid`, `displayName`, `email`, `currency` (`IDR`), `authProvider`, `createdAt` | Firebase Auth + profil tervalidasi di Firestore (tidak dapat dihapus dari klien) |
+| **User (`users/{uid}`)** | `uid`, `displayName`, `email`, `currency` (`IDR`), `authProvider`, `role`, `birthDate`, `createdAt` | Firebase Auth + profil tervalidasi di Firestore (`role` dikunci Console-only; `birthDate` opsional untuk tema ulang tahun) |
 | **Wallet (`wallets/{id}`)** | `name`, `type` (`bank`/`ewallet`/`cash`), `accountMask`, `balance`, `isActive`, `updatedAt` | *Real-time listener* di Beranda, Dompet, Catat Transaksi, & Ekspor Excel/PDF |
 | **Transaction (`transactions/{id}`)** | `type` (`income`/`expense`/`transfer`), `amount`, `walletId`, `targetWalletId`, `category`, `note`, `occurredAt`, `monthKey` | Ditulis atomik bersama saldo & anggaran; terindeks per `monthKey` & `walletId` |
 | **Budget (`budgets/{YYYY-MM}`)** | `monthKey`, `totalLimit`, `totalSpent`, `totalIncome`, `categories` (6 kategori) | Direkonsiliasi *real-time* dari `transactions` + *auto-heal* atomik |
@@ -146,6 +149,6 @@ Mahasiswa (usia 18+) maupun pekerja muda yang menggunakan banyak rekening bank, 
 ---
 
 ## 8. Ringkasan Cakupan Desain & Implementasi (Lokal ↔ Stitch 100% Sinkron)
-- **21 Layar Aplikasi Responsif Utama** (7 halaman × Mobile `390px`, Tablet `768px`, Desktop `1280px` + adaptasi `1024px` & *ultrawide* `max-w-[1440px]`), lengkap dengan seluruh state & modal (*Syarat & Ketentuan / Kebijakan Privasi*, *Lupa Kata Sandi*, *Edit/Hapus Transaksi*, *Ekspor Rekap PDF/Excel*, *Atur Batas Anggaran*, *Lihat Mutasi*, *Pindah Saldo*, *Tambah Dompet Baru*, *Tambah Tabungan*, *Buat Target Baru*).
+- **21 Layar Aplikasi Responsif Utama + Halaman Akun** (8 halaman × Mobile `390px`, Tablet `768px`, Desktop `1280px` + adaptasi `1024px` & *ultrawide* `max-w-[1440px]`), lengkap dengan seluruh state, 6 kartu referensi ornamen avatar 3D (`OpsiMahkotaDeveloper`, `OpsiTemaUlangTahun`, `OpsiTemaIdulfitri`, `OpsiTemaNatal`, `OpsiTemaTahunBaru`, `OpsiTemaKemerdekaan`), & seluruh modal (*Syarat & Ketentuan / Kebijakan Privasi*, *Lupa Kata Sandi*, *Edit/Hapus Transaksi*, *Ekspor Rekap PDF/Excel*, *Atur Batas Anggaran*, *Lihat Mutasi*, *Pindah Saldo*, *Tambah Dompet Baru*, *Tambah Tabungan*, *Buat Target Baru*).
 - **2 Template Dokumen Ekspor:** `PreviewEksporPDF.html` (diimplementasikan di `PrintableRecapReport.tsx`) dan `PreviewEksporExcel.html` (diimplementasikan 3 sheet di `exportRecap.ts`).
 - **Design System & Logo Resmi:** Palet *Crisp Emerald*, logo resmi monogram `D` (`public/favicon.svg` / `images/logo_dompetin_mark.svg`), tipografi lokal `woff2`, dan komponen terstandar di `src/components/`.

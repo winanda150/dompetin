@@ -17,6 +17,10 @@ import type {
 import { toLocalMonthKey } from '../utils/dateGrouping';
 import { validateTransferRequest } from '../utils/formatCurrency';
 import { normalizeWallet } from './schemaValidators';
+import {
+  buildSubcollectionEntriesFromDocs,
+  syncMissingSubcollectionDocs,
+} from './schemaBackfill';
 
 export function subscribeWallets(
   uid: string,
@@ -37,6 +41,15 @@ export function subscribeWallets(
         .filter((w) => w.isActive)
         .sort((a, b) => b.balance - a.balance);
       onNext(items);
+      if (!snapshot.metadata?.fromCache && !snapshot.empty) {
+        const entries = buildSubcollectionEntriesFromDocs(
+          'wallets',
+          snapshot.docs
+        );
+        if (entries.length > 0) {
+          void syncMissingSubcollectionDocs(uid, 'wallets', entries);
+        }
+      }
     },
     (err) => {
       onError(new Error(err.message || 'Gagal memuat daftar dompet.'));
@@ -191,6 +204,7 @@ export async function transferWalletBalance(
       targetWalletId: input.toWalletId,
       category: 'Pindah Saldo',
       note: cleanNote || fallbackNote,
+      goalId: null,
       occurredAt: occurredTimestamp,
       monthKey,
       createdAt: createdTimestamp,

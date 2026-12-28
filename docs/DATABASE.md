@@ -1,6 +1,6 @@
 # Database Schema - Dompetin (Cloud Firestore)
 
-> **Strategi Penyimpanan:** Skema Cloud Firestore untuk **Dompetin v1.2.0** berbasis dokumen dengan isolasi ketat per pengguna (`users/{uid}/...`), sinkronisasi *real-time* (`onSnapshot`), rekonsiliasi anggaran *real-time* + *auto-heal*, konsistensi saldo atomik (`runTransaction`), serta *offline persistence* multi-tab (`persistentLocalCache` + `persistentMultipleTabManager`).
+> **Strategi Penyimpanan:** Skema Cloud Firestore untuk **Dompetin v1.3.0** berbasis dokumen dengan isolasi ketat per pengguna (`users/{uid}/...`), konfigurasi hari raya baca-saja (`appConfig/seasonalHolidays`), sinkronisasi *real-time* (`onSnapshot`), rekonsiliasi anggaran *real-time* + *auto-heal*, konsistensi saldo atomik (`runTransaction`), serta *offline persistence* multi-tab (`persistentLocalCache` + `persistentMultipleTabManager`).
 
 ---
 
@@ -12,6 +12,8 @@ users/{uid}
  ├── transactions/{txId}         # Pemasukan, Pengeluaran, & Transfer Internal
  ├── budgets/{YYYY-MM}           # Ringkasan Arus Kas & Batas Anggaran Per Kategori
  └── savingGoals/{goalId}        # Target Tabungan & Dana Terkumpul
+
+appConfig/seasonalHolidays       # Override Tanggal Resmi Idulfitri (Read-Only Klien)
 ```
 
 ---
@@ -34,6 +36,8 @@ Menyimpan profil pengguna dan preferensi mata uang. Dokumen ID wajib sama dengan
 | `updatedAt` | `timestamp` | Tidak | Opsional, waktu pembaruan profil |
 | `onboardingCompleted` | `boolean` | Tidak | Opsional, penanda status *onboarding* |
 | `photoURL` | `string \| null` | Tidak | Opsional nullable, maksimal `512` karakter |
+| `role` | `string \| null` | Tidak | Opsional (`"developer"`). Diisi manual via Firebase Console / Admin SDK; **dikunci di `firestore.rules`** agar tidak dapat dibuat atau diubah dari klien. |
+| `birthDate` | `string \| null` | Tidak | Opsional nullable format `"YYYY-MM-DD"` (10 karakter); dasar aktivasi otomatis tema *Happy Birthday*. |
 
 ### B. `users/{uid}/wallets/{walletId}`
 Menyimpan daftar rekening bank, e-wallet, dan uang tunai milik pengguna (`walletId`: `1..128` karakter).
@@ -147,4 +151,30 @@ Seluruh mutasi yang menyentuh lebih dari satu dokumen dijalankan secara atomik:
 - **Indeks Komposit:**
   1. `transactions` (`monthKey ASC, occurredAt DESC`): digunakan oleh *Riwayat Transaksi* (`subscribeFirstTransactionsPage` & `fetchNextTransactionsPage` dengan `limit(10)` + `startAfter`).
   2. `transactions` (`walletId ASC, occurredAt DESC`): digunakan oleh modal/panel mutasi per dompet (`subscribeWalletMutations`, `limit(15)`).
-- **Aturan Keamanan (`firestore.rules`):** Isolasi kepemilikan `isOwner(userId)`, validasi domain penuh (`isValidUser`, `isValidWallet`, `isValidTransaction`, `isValidBudget`, `isValidSavingGoal`), imutabilitas `uid` & `createdAt`, larangan hapus profil dari klien, serta *default deny* pada seluruh path lainnya.
+- **Aturan Keamanan (`firestore.rules`):** Isolasi kepemilikan `isOwner(userId)`, validasi domain penuh (`isValidUser`, `isValidWallet`, `isValidTransaction`, `isValidBudget`, `isValidSavingGoal`), imutabilitas `uid`, `createdAt`, & `role`, larangan hapus profil dari klien, akses baca-saja untuk `appConfig/seasonalHolidays`, serta *default deny* pada seluruh path lainnya.
+
+---
+
+## 5. Penanda Developer, Tema Avatar Musiman & Override Hari Raya (v1.3.0)
+
+Field opsional pada `users/{uid}` dan dokumen konfigurasi `appConfig/seasonalHolidays` mendukung lencana khusus **Developer** dan 5 tema avatar musiman/personal:
+
+| Field / Dokumen | Tipe | Pengisian & Keamanan | Keterangan |
+| :--- | :--- | :--- | :--- |
+| `users/{uid}.role` | `string \| null` | Diisi manual via Firebase Console (`"developer"`), atau otomatis terisi `null` via *schema backfill* (`ensureUserInitialized` / `subscribeUserProfileDoc`). Dikunci di `firestore.rules` (`!('role' in data) \|\| data.role == null` pada `create` & `get('role', null)` tidak berubah pada `update`) agar **tidak dapat dieskalasi dari klien**. | Menampilkan mahkota **Klasik 3D + bingkai medali** dan label `Developer` secara eksklusif di halaman *Akun* & *sidebar* desktop. |
+| `users/{uid}.birthDate` | `string \| null` | Opsional diisi pengguna saat *Daftar* maupun di halaman *Akun* (`"YYYY-MM-DD"`), otomatis dibackfill `null` untuk akun lama yang belum memilikinya. | Dasar aktivasi otomatis tema *Happy Birthday* hanya saat `MM-DD` lokal cocok dengan tanggal lahir pengguna. |
+| `appConfig/seasonalHolidays` | `map` (`idulfitriByYear`) | Hanya dapat diubah melalui Firebase Console (`allow read: if isAuthenticated(); allow write: if false;`). Otomatis tersimpan di `persistentLocalCache`. | Peta *override* tanggal resmi Idulfitri per tahun (contoh: `{ "2028": ["2028-02-26", "2028-02-27", "2028-02-28"] }`). |
+
+**Resolusi Tema Musiman (`src/utils/seasonalTheme.ts` & `/api/seasonal-holidays`):**
+- **Prioritas Resolusi (Berbasis Data SKB 3 Menteri & Kalender, pukul `00:00–23:59` WIB/WITA/WIT):** `Happy Birthday` (`MM-DD` `birthDate`, **1 hari**) → `Idulfitri` (**20–22 Mar 2026**, **9–11 Mar 2027**, plus sinkronisasi resmi tahunan, **3 hari**) → `Hari Natal` (**24–25 Des**, **2 hari**) → `Tahun Baru` (**31 Des–1 Jan**, **2 hari**, angka tahun dinamis `2027`, `2028`, `2029`, dst.) → `17 Agustus` (**16–18 Agu**, **3 hari**) → fallback `Developer` (`role === "developer"`) atau avatar standar.
+- **Urutan Penentuan Tanggal Idulfitri (4 Lapis Otomatis):** (1) Cek override manual opsional `appConfig/seasonalHolidays.idulfitriByYear` jika ada, (2) jika belum ada, sinkronisasi otomatis via endpoint same-origin `/api/seasonal-holidays` (Google Calendar resmi Indonesia + API SKB 3 Menteri `tanggalmerah.upset.dev`, dengan cache `localStorage` 6 jam) agar penyesuaian Sidang Isbat/SKB terbaru langsung tersinkronisasi tanpa edit kode maupun Firestore manual, (3) jika offline sebelum sinkronisasi, cek tabel bawaan SKB 3 Menteri (**20–22 Mar 2026** & **9–11 Mar 2027**), (4) fallback otomatis **1–3 Syawal** kalender Hijriah `islamic-umalqura`.
+
+---
+
+## 6. Auto-Backfill Schema Lintas Koleksi (`src/services/schemaBackfill.ts`)
+
+Agar akun lama maupun dokumen lama yang dibuat sebelum pembaruan skema tetap mendapatkan field baru secara otomatis tanpa perlu *reset* data:
+
+1. **Pemicu Real-Time & Paginasi:** Setiap *listener* `onSnapshot` dan paginasi (`subscribeUserProfileDoc`, `subscribeWallets`, `subscribeRecentTransactions`, `subscribeFirstTransactionsPage`, `fetchNextTransactionsPage`, `subscribeWalletMutations`, `subscribeTransactionsForMonths`, `subscribeMonthlyBudget`, `subscribeSavingGoals`) memeriksa field wajib/opsional yang belum ada dan langsung menjalankan `updateDoc`/`writeBatch` secara *non-blocking* hanya jika terdapat key yang hilang.
+2. **Sapuan Latar Belakang Per Sesi (`runUserCollectionsSchemaSweep`):** Dijalankan sekali per sesi login aktif pada `AuthContext` untuk menyapu seluruh koleksi pengguna (`wallets`, `transactions`, `budgets`, `savingGoals`) termasuk riwayat lama di luar halaman aktif maupun dompet nonaktif.
+3. **Proteksi Nilai Eksisting:** Hanya mengisi key yang benar-benar belum ada (`!hasOwnSchemaField`), tidak pernah menimpa `role: 'developer'`, `birthDate` terisi, `targetWalletId` pada `transfer`, ataupun batas anggaran yang sudah diatur, serta menjaga `createdAt` tetap utuh sesuai `firestore.rules`.

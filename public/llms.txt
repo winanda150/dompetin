@@ -14,4 +14,5 @@
 - **Laporan Arus Kas & Batas Anggaran:** Pantau tren pemasukan vs pengeluaran 3 dan 6 bulan terakhir serta kendalikan batas belanja per kategori pengeluaran.
 - **Target Tabungan:** Buat target dana darurat atau tujuan finansial dan catat setoran tabungan langsung dari dompet sumber secara akurat.
 - **Ekspor Rekap PDF & Excel (.xlsx):** Unduh rekapitulasi transaksi bulanan siap cetak dalam format PDF A4 maupun spreadsheet Excel 3 sheet berformula aktif.
+- **Personalisasi Profil & Tema Avatar Musiman:** Halaman Akun terpusat dengan input tanggal lahir, lencana khusus Developer, serta 5 tema avatar musiman otomatis (Happy Birthday, Idulfitri berbasis SKB 3 Menteri & kalender Hijriah, Hari Natal, Tahun Baru dinamis, dan 17 Agustus) yang mengikuti zona waktu lokal WIB/WITA/WIT.
 - **Sinkronisasi Real-Time & Offline-First:** Data tersinkronisasi lintas perangkat (Mobile, Tablet, Desktop) menggunakan Firebase Authentication dan Cloud Firestore dengan dukungan cache lokal saat koneksi terputus.

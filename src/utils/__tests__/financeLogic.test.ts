@@ -19,7 +19,9 @@ import {
 import {
   normalizeBudget,
   normalizeSavingGoal,
+  normalizeSeasonalHolidayConfig,
   normalizeTransaction,
+  normalizeUserProfile,
   normalizeWallet,
 } from '../../services/schemaValidators';
 import { sanitizeSpreadsheetText } from '../exportRecap';
@@ -231,6 +233,36 @@ describe('schemaValidators normalisasi dokumen Firestore', () => {
     expect(goal.title).toBe('Dana Darurat');
     expect(goal.targetAmount).toBe(25000000);
     expect(goal.currentAmount).toBe(17000000);
+
+    const devProfile = normalizeUserProfile('u_dev', {
+      displayName: 'Winanda',
+      email: 'dev@dompetin.id',
+      authProvider: 'password',
+      role: 'developer',
+      birthDate: '1998-05-14',
+    });
+    expect(devProfile.role).toBe('developer');
+    expect(devProfile.birthDate).toBe('1998-05-14');
+
+    const regularProfile = normalizeUserProfile('u_reg', {
+      displayName: 'Nadia',
+      email: 'nadia@dompetin.id',
+      authProvider: 'google.com',
+      role: 'admin',
+      birthDate: '2025-02-29',
+    });
+    expect(regularProfile.role).toBeNull();
+    expect(regularProfile.birthDate).toBeNull();
+
+    const holidayCfg = normalizeSeasonalHolidayConfig({
+      idulfitriByYear: {
+        '2028': ['2028-02-26', '2028-02-27', 'invalid'],
+        badYear: ['2028-02-26'],
+      },
+    });
+    expect(holidayCfg.idulfitriByYear).toEqual({
+      '2028': ['2028-02-26', '2028-02-27'],
+    });
   });
 });
 

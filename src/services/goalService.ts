@@ -14,6 +14,10 @@ import type {
 } from '../types/finance';
 import { validatePositiveNominal } from '../utils/formatCurrency';
 import { normalizeSavingGoal, normalizeWallet } from './schemaValidators';
+import {
+  buildSubcollectionEntriesFromDocs,
+  syncMissingSubcollectionDocs,
+} from './schemaBackfill';
 
 export function subscribeSavingGoals(
   uid: string,
@@ -36,6 +40,15 @@ export function subscribeSavingGoals(
         return b.updatedAt.getTime() - a.updatedAt.getTime();
       });
       onNext(items);
+      if (!snap.metadata?.fromCache && !snap.empty) {
+        const entries = buildSubcollectionEntriesFromDocs(
+          'savingGoals',
+          snap.docs
+        );
+        if (entries.length > 0) {
+          void syncMissingSubcollectionDocs(uid, 'savingGoals', entries);
+        }
+      }
     },
     (err) => {
       onError(new Error(err.message || 'Gagal memuat target tabungan.'));

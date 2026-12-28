@@ -1,7 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/((?!assets/|fonts/|\\.well-known/|.*\\.[a-zA-Z0-9]+$).*)",
+      "source": "/((?!api/|assets/|fonts/|\\.well-known/|.*\\.[a-zA-Z0-9]+$).*)",
       "destination": "/index.html"
     }
   ],

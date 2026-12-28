@@ -1,6 +1,6 @@
 ---
 name: "Dompetin - Crisp Emerald"
-description: "Sistem desain modern, bersih, dan ramah untuk aplikasi pencatatan keuangan pribadi Dompetin (v1.2.0) di perangkat mobile, tablet, desktop, serta output ekspor PDF dan Excel."
+description: "Sistem desain modern, bersih, dan ramah untuk aplikasi pencatatan keuangan pribadi Dompetin (v1.3.0) di perangkat mobile, tablet, desktop, serta output ekspor PDF dan Excel."
 ---
 
 ## Overview
@@ -186,7 +186,7 @@ Dompetin menerapkan pendekatan **Fluid Responsive + Ultrawide Cap** dengan skala
 - **Mobile (`< 640px`):** Melebar penuh 100% mengikuti lebar perangkat dengan `px-page-margin` (`20px`), `pt-4 pb-24`, grid 1 kolom, dan *Fixed Bottom Navigation* 4 tab yang terkunci dari *scroll chaining*.
 - **Tablet (`640px–1023px`):** Melebar penuh dengan `sm:px-6 sm:pt-5 pb-24`, grid 12 kolom (contoh Beranda: Hero `7/12` + kartu Pemasukan/Pengeluaran bertumpuk `5/12`), dan *Bottom Navigation* 4 tab.
 - **Navigasi Bawah Cerdas (v1.1.0):** Status aktif tab navigasi bawah sebelumnya tetap menyala saat membuka sub-halaman *Target Tabungan*; mengetuk ulang tab yang sedang aktif akan menggulir halaman ke atas secara mulus (*smooth scroll-to-top*).
-- **Desktop Compact (`1024px–1279px`, `lg:`):** *Fixed Left Sidebar* `240px` (5 menu + profil pengguna + tombol `logout`) + area konten melebar penuh dengan `lg:px-8 lg:py-6`. Khusus baris ringkasan Beranda memakai proporsi adaptif `5/12` (Hero) + `7/12` (`grid-cols-2` untuk Pemasukan & Pengeluaran) dan padding kartu `lg:p-5`.
+- **Desktop Compact (`1024px–1279px`, `lg:`):** *Fixed Left Sidebar* `240px` (5 menu + blok profil pengguna beravatar tersinkron klik → *Akun*) + area konten melebar penuh dengan `lg:px-8 lg:py-6`. Khusus baris ringkasan Beranda memakai proporsi adaptif `5/12` (Hero) + `7/12` (`grid-cols-2` untuk Pemasukan & Pengeluaran) dan padding kartu `lg:p-5`.
 - **Desktop Luas & Ultrawide (`≥ 1280px`, `xl:`):** Proporsi Hero Beranda kembali ke `6 + 3 + 3` (`xl:p-6`), dengan batas atas nyaman **`max-w-[1440px]`** (`mx-auto`) untuk monitor *ultrawide*.
 - **Ikonografi Seragam:** Seluruh dompet bertipe E-Wallet menggunakan ikon `smartphone`, Rekening Bank menggunakan `account_balance`, dan Uang Tunai menggunakan `payments`.
 
@@ -251,7 +251,8 @@ motion:
 
 | Komponen | File | Fungsi Utama |
 | :--- | :--- | :--- |
-| **AppShell** | `src/components/AppShell.tsx` | Shell responsif (Sidebar desktop 240px dengan profil klik ke Akun, Bottom Nav 4 tab **Beranda · Transaksi · Anggaran · Akun**, *smooth scroll to top* tab aktif, banner *offline*, & *ToastViewport*) |
+| **AppShell** | `src/components/AppShell.tsx` | Shell responsif (Sidebar desktop 240px dengan profil avatar tersinkron klik ke Akun, Bottom Nav 4 tab **Beranda · Transaksi · Anggaran · Akun**, *smooth scroll to top* tab aktif, banner *offline*, & *ToastViewport*) |
+| **UserAvatar & AvatarThemeBadge** | `src/components/UserAvatar.tsx` | Render avatar lingkaran / medali emas 3D beserta 6 ornamen tematik (*Developer*, *Happy Birthday*, *Idulfitri*, *Natal*, *Tahun Baru* dinamis, *17 Agustus*) dalam ukuran `sm`/`md`/`lg` |
 | **DompetinLogoIcon** | `src/components/DompetinLogo.tsx` | Render logo resmi monogram `D` (`/favicon.svg`) tanpa pembulatan atau border tambahan |
 | **Icon** | `src/components/Icon.tsx` | Merender SVG inline Material Symbols (Outlined & Filled) dari `materialSymbolIcons.ts` dengan dukungan `size` & aksesibilitas |
 | **ModalDialog** | `src/components/ModalDialog.tsx` | Modal berbasis elemen native `<dialog>` (*Bottom Sheet* penuh `max-sm:max-w-full` di mobile, dialog terpusat di tablet/desktop) |

@@ -74,6 +74,11 @@ export type OfflineOpPayload =
   | {
       kind: 'updateDisplayName';
       displayName: string;
+    }
+  | {
+      kind: 'updateUserProfile';
+      displayName: string;
+      birthDate: string | null;
     };
 
 export interface PendingOfflineOp {
@@ -499,6 +504,7 @@ export function applyPendingOpsOverlay(
         break;
       }
       case 'updateDisplayName':
+      case 'updateUserProfile':
       default:
         break;
     }
@@ -587,6 +593,10 @@ export async function flushOfflineQueue(
   uid: string,
   callbacks?: {
     onDisplayNameSynced?: (displayName: string) => void;
+    onProfileSynced?: (profile: {
+      displayName: string;
+      birthDate?: string | null;
+    }) => void;
     onOpRemoved?: (remainingCount: number) => void;
   }
 ): Promise<number> {
@@ -607,7 +617,7 @@ export async function flushOfflineQueue(
       { recordTransaction, editTransaction, removeTransaction },
       { saveMonthlyBudgetLimits },
       { createSavingGoal, depositToSavingGoal },
-      { updateUserDisplayName },
+       authSvc,
     ] = await Promise.all([
       import('./walletService'),
       import('./transactionService'),
@@ -693,8 +703,33 @@ export async function flushOfflineQueue(
             break;
           }
           case 'updateDisplayName': {
-            const clean = await updateUserDisplayName(uid, p.displayName);
+            const clean = await authSvc.updateUserDisplayName(
+              uid,
+              p.displayName
+            );
             callbacks?.onDisplayNameSynced?.(clean);
+            callbacks?.onProfileSynced?.({ displayName: clean });
+            break;
+          }
+          case 'updateUserProfile': {
+            if (typeof authSvc.updateUserProfile === 'function') {
+              const saved = await authSvc.updateUserProfile(uid, {
+                displayName: p.displayName,
+                birthDate: p.birthDate,
+              });
+              callbacks?.onDisplayNameSynced?.(saved.displayName);
+              callbacks?.onProfileSynced?.(saved);
+            } else {
+              const clean = await authSvc.updateUserDisplayName(
+                uid,
+                p.displayName
+              );
+              callbacks?.onDisplayNameSynced?.(clean);
+              callbacks?.onProfileSynced?.({
+                displayName: clean,
+                birthDate: p.birthDate,
+              });
+            }
             break;
           }
         }

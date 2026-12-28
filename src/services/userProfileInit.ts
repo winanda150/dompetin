@@ -8,6 +8,7 @@ import {
   limit,
   query,
   runTransaction,
+  updateDoc,
 } from 'firebase/firestore';
 import { db, isFirebaseConfigured } from '../config/firebase';
 import {
@@ -16,12 +17,92 @@ import {
   type UserProfile,
 } from '../types/finance';
 import { toLocalMonthKey } from '../utils/dateGrouping';
+import { normalizeBirthDate } from '../utils/seasonalTheme';
+import {
+  USER_PROFILE_SCHEMA_DEFAULTS,
+  buildMissingUserProfileFields,
+} from './schemaBackfill';
 import { normalizeUserProfile } from './schemaValidators';
+
+export { USER_PROFILE_SCHEMA_DEFAULTS, buildMissingUserProfileFields };
+
+const USER_BACKFILL_WRITE_TIMEOUT_MS = 1800;
+const attemptedProfileBackfills = new Map<string, string>();
+
+export function resetUserProfileBackfillCacheForTests(): void {
+  attemptedProfileBackfills.clear();
+}
+
+/**
+ * Menambahkan field baru yang belum ada pada dokumen `users/{uid}` di Firestore
+ * tanpa menimpa nilai eksisting (seperti `role: 'developer'` atau `birthDate` yang sudah diisi).
+ */
+export async function syncMissingUserProfileFields(
+  uid: string,
+  existingData: Record<string, unknown>,
+  options?: {
+    birthDate?: string | null;
+  }
+): Promise<Record<string, unknown> | null> {
+  if (!isFirebaseConfigured || !db || !uid) {
+    return null;
+  }
+
+  const now = Timestamp.now();
+  const missingFields = buildMissingUserProfileFields(existingData, {
+    birthDate: options?.birthDate,
+    fallbackCreatedAt: now,
+  });
+
+  if (!missingFields) {
+    return null;
+  }
+
+  const signature = Object.keys(missingFields).sort().join(',');
+  if (attemptedProfileBackfills.get(uid) === signature) {
+    return missingFields;
+  }
+  attemptedProfileBackfills.set(uid, signature);
+
+  const userRef = doc(db, 'users', uid);
+  const writePromise = updateDoc(userRef, {
+    ...missingFields,
+    updatedAt: now,
+  }).catch((err) => {
+    // Hapus kunci percobaan agar dapat dicoba ulang saat aturan/jaringan pulih
+    if (attemptedProfileBackfills.get(uid) === signature) {
+      attemptedProfileBackfills.delete(uid);
+    }
+    if (typeof console !== 'undefined' && typeof console.warn === 'function') {
+      console.warn('[Dompetin] Backfill schema users/{uid} gagal:', err);
+    }
+  });
+
+  const isOffline =
+    typeof navigator !== 'undefined' && navigator.onLine === false;
+
+  if (!isOffline) {
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    await Promise.race([
+      writePromise.finally(() => {
+        if (timeoutId !== null) {
+          clearTimeout(timeoutId);
+        }
+      }),
+      new Promise<void>((resolve) => {
+        timeoutId = setTimeout(resolve, USER_BACKFILL_WRITE_TIMEOUT_MS);
+      }),
+    ]);
+  }
+
+  return missingFields;
+}
 
 export async function ensureUserInitialized(
   firebaseUser: User,
   options?: {
     preferredDisplayName?: string;
+    birthDate?: string | null;
     createDefaultWallet?: boolean;
   }
 ): Promise<UserProfile> {
@@ -36,7 +117,16 @@ export async function ensureUserInitialized(
   const existingSnap = await getDoc(userRef);
 
   if (existingSnap.exists()) {
-    return normalizeUserProfile(firebaseUser.uid, existingSnap.data());
+    const existingData = existingSnap.data();
+    const patchedFields = await syncMissingUserProfileFields(
+      firebaseUser.uid,
+      existingData,
+      { birthDate: options?.birthDate }
+    );
+    return normalizeUserProfile(
+      firebaseUser.uid,
+      patchedFields ? { ...existingData, ...patchedFields } : existingData
+    );
   }
 
   const providerId = firebaseUser.providerData[0]?.providerId;
@@ -50,6 +140,7 @@ export async function ensureUserInitialized(
     'Pengguna Dompetin';
   const displayName = rawDisplayName.slice(0, 120) || 'Pengguna Dompetin';
   const cleanEmail = (firebaseUser.email || '').trim().slice(0, 254);
+  const normalizedBirthDate = normalizeBirthDate(options?.birthDate);
 
   const now = Timestamp.now();
   const currentMonth = toLocalMonthKey(new Date());
@@ -71,29 +162,29 @@ export async function ensureUserInitialized(
     currentMonth
   );
 
-  let resolvedProfile: UserProfile | null = null;
-
-  await runTransaction(firestore, async (tx) => {
+  const existingProfileRawData = await runTransaction<
+    Record<string, unknown> | null
+  >(firestore, async (tx) => {
     // Seluruh operasi tx.get WAJIB dijalankan sebelum tx.set/tx.update
     const [profileCheck, budgetCheck] = await Promise.all([
       tx.get(userRef),
       tx.get(budgetRef),
     ]);
 
+    let existingRaw: Record<string, unknown> | null = null;
+
     if (!profileCheck.exists()) {
       tx.set(userRef, {
         uid: firebaseUser.uid,
         displayName,
         email: cleanEmail,
-        currency: 'IDR',
+        ...USER_PROFILE_SCHEMA_DEFAULTS,
         authProvider,
+        birthDate: normalizedBirthDate,
         createdAt: now,
       });
     } else {
-      resolvedProfile = normalizeUserProfile(
-        firebaseUser.uid,
-        profileCheck.data()
-      );
+      existingRaw = profileCheck.data();
     }
 
     if (!budgetCheck.exists()) {
@@ -121,10 +212,22 @@ export async function ensureUserInitialized(
         updatedAt: now,
       });
     }
+
+    return existingRaw;
   });
 
-  if (resolvedProfile) {
-    return resolvedProfile;
+  if (existingProfileRawData) {
+    const patchedFields = await syncMissingUserProfileFields(
+      firebaseUser.uid,
+      existingProfileRawData,
+      { birthDate: options?.birthDate }
+    );
+    return normalizeUserProfile(
+      firebaseUser.uid,
+      patchedFields
+        ? { ...existingProfileRawData, ...patchedFields }
+        : existingProfileRawData
+    );
   }
 
   return {
@@ -133,6 +236,8 @@ export async function ensureUserInitialized(
     email: cleanEmail,
     currency: 'IDR',
     authProvider,
+    role: null,
+    birthDate: normalizedBirthDate,
     createdAt: now.toDate(),
   };
 }

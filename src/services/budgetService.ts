@@ -9,6 +9,10 @@ import {
   type Transaction,
 } from '../types/finance';
 import { normalizeBudget } from './schemaValidators';
+import {
+  buildMissingBudgetFields,
+  syncMissingSubcollectionDocs,
+} from './schemaBackfill';
 
 const MAX_BUDGET_LIMIT = 1_000_000_000_000;
 const MONTH_KEY_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -102,7 +106,18 @@ export function subscribeMonthlyBudget(
         onNext(createEmptyBudget(monthKey));
         return;
       }
-      onNext(normalizeBudget(monthKey, snap.data()));
+      const data = snap.data();
+      onNext(normalizeBudget(monthKey, data));
+      if (!snap.metadata?.fromCache) {
+        const patch = buildMissingBudgetFields(monthKey, data, {
+          fallbackTimestamp: Timestamp.now(),
+        });
+        if (patch) {
+          void syncMissingSubcollectionDocs(uid, 'budgets', [
+            { docId: monthKey, patch },
+          ]);
+        }
+      }
     },
     (err) => {
       onError(new Error(err.message || 'Gagal memuat data anggaran bulanan.'));
@@ -147,6 +162,8 @@ async function syncMonthlyBudgetTotals(
       totalSpent: reconciled.totalSpent,
       totalIncome: reconciled.totalIncome,
       categories: nextCategories,
+      createdAt:
+        snap.exists() && snap.data().createdAt ? snap.data().createdAt : now,
       updatedAt: now,
     });
   });
@@ -230,6 +247,8 @@ export async function saveMonthlyBudgetLimits(
       totalSpent: current.totalSpent,
       totalIncome: current.totalIncome,
       categories: nextCategories,
+      createdAt:
+        snap.exists() && snap.data().createdAt ? snap.data().createdAt : now,
       updatedAt: now,
     });
   });

@@ -39,7 +39,7 @@ Seluruh data pengguna tersinkronisasi secara _real-time_ lintas **Mobile, Tablet
     <td width="50%">
       <h3>🔐 1. Autentikasi &amp; Sesi Aman</h3>
       <ul>
-        <li><strong>Email/Kata Sandi &amp; Google Sign-In:</strong> Mendukung masuk cepat via Google maupun pendaftaran akun email dengan validasi input ketat.</li>
+        <li><strong>Email/Kata Sandi &amp; Google Sign-In:</strong> Mendukung masuk cepat via Google maupun pendaftaran akun email dengan validasi input ketat serta kolom opsional <strong>Tanggal Lahir</strong>.</li>
         <li><strong>Ingat Sesi Saya (Default Aktif):</strong> Peralihan otomatis antara <code>browserLocalPersistence</code> dan <code>browserSessionPersistence</code>.</li>
         <li><strong>Lupa Kata Sandi Terpadu:</strong> Alur reset sandi dalam satu kartu bersama persetujuan <em>Syarat &amp; Ketentuan</em> serta <em>Kebijakan Privasi</em> lewat modal legal interaktif.</li>
       </ul>
@@ -101,9 +101,9 @@ Seluruh data pengguna tersinkronisasi secara _real-time_ lintas **Mobile, Tablet
     <td width="50%">
       <h3>📱 8. Akun, Pengaturan &amp; Sinkronisasi Offline</h3>
       <ul>
-        <li><strong>Halaman Akun Terpusat (Mobile, Tablet, Desktop):</strong> Pengelolaan profil, ubah nama tampilan, lencana metode masuk kondisional (<em>Email &amp; Sandi</em> vs <em>Google</em>), atur ulang kata sandi, serta aksi keluar akun.</li>
-        <li><strong>Navigasi Cerdas 4 Tab (<code>Beranda · Transaksi · Anggaran · Akun</code>):</strong> <em>Fixed Left Sidebar</em> di Desktop dengan profil klik ke <em>Akun</em> serta <em>Bottom Navigation</em> Mobile/Tablet yang ringkas.</li>
-        <li><strong>Antrean Offline Otomatis &amp; Service Worker:</strong> Tetap dapat diakses saat offline; transaksi, dompet, anggaran, dan target disimpan sementara di IndexedDB secara senyap lalu disinkronkan ke Firebase dan dibersihkan otomatis saat kembali online.</li>
+        <li><strong>Halaman Akun, Pengaturan &amp; Profil (v1.3.0):</strong> Pengelolaan profil (ubah nama &amp; tanggal lahir), lencana metode masuk ikon <code>mail</code> vs <strong>Google</strong>, atur ulang kata sandi, serta aksi keluar akun.</li>
+        <li><strong>Lencana Developer &amp; 5 Tema Avatar Musiman 3D:</strong> Ornamen medali eksklusif otomatis (<em>Happy Birthday</em>, <em>Idulfitri</em>, <em>Hari Natal</em>, <em>Tahun Baru</em> dinamis, <em>17 Agustus</em>, serta mahkota <em>Developer</em>) yang tersinkron ke <em>sidebar</em> desktop mengikuti zona waktu lokal WIB/WITA/WIT serta sinkronisasi jadwal Sidang Isbat/SKB otomatis via <code>/api/seasonal-holidays</code>.</li>
+        <li><strong>Navigasi Cerdas 4 Tab (<code>Beranda · Transaksi · Anggaran · Akun</code>), Auto-Backfill Schema &amp; Mode Offline:</strong> Tetap dapat diakses penuh saat offline (antrean IndexedDB otomatis sinkron saat online), serta otomatis melengkapi field skema terbaru pada seluruh dokumen lama (<code>users</code>, <code>wallets</code>, <code>transactions</code>, <code>budgets</code>, <code>savingGoals</code>) saat sesi dibuka.</li>
       </ul>
     </td>
   </tr>
@@ -196,6 +196,7 @@ Antarmuka Dompetin dirancang mengikuti sistem desain **Crisp Emerald** yang meno
 dompetin/
 │
 ├── 📁 .github/                            # Template Issues, Dependabot, & workflow CI GitHub Actions
+├── 📁 api/                                # Endpoint serverless Vercel (/api/seasonal-holidays sinkronisasi SKB & Sidang Isbat)
 ├── 📁 public/
 │   ├── 🎨 favicon.svg                     # Logo resmi Dompetin monogram D (UI, PDF, & Excel)
 │   ├── 🖼️ favicon.ico / icon-*.png        # Ikon multi-size, apple-touch-icon, PWA, & og-image.png
@@ -210,7 +211,7 @@ dompetin/
 │   ├── 🗄️ DATABASE.md                     # Skema Firestore, runTransaction, indeks, & rules
 │   └── 🏗️ ARCHITECTURE.md                 # Arsitektur sistem, export engine, & deployment
 │
-├── 📁 releases/                           # Catatan rilis resmi (v1.0.0.md, v1.1.0.md, v1.2.0.md)
+├── 📁 releases/                           # Catatan rilis resmi (v1.0.0.md, v1.1.0.md, v1.2.0.md, v1.3.0.md)
 │
 ├── 📁 src/
 │   ├── 📄 App.tsx                         # AuthGate, lazy-loading halaman, & router SPA `/`
@@ -218,14 +219,15 @@ dompetin/
 │   ├── 🚀 main.tsx                        # Entry point React, mount root, & registrasi Service Worker
 │   ├── ⚙️ config/firebase.ts              # Inisialisasi Firebase Auth, Firestore Cache, & Emulator
 │   ├── 🧠 context/                        # AuthContext, FinanceContext, NavigationContext
-│   ├── 🧩 components/                     # AppShell, DompetinLogo, Icon, materialSymbolIcons, LegalDocumentModal,
-│   │                                      # ModalDialog, GoalDepositModal, TransactionRow, PrintableRecapReport
+│   ├── 🧩 components/                     # AppShell, DompetinLogo, Icon, materialSymbolIcons, UserAvatar,
+│   │                                      # LegalDocumentModal, ModalDialog, GoalDepositModal, TransactionRow, PrintableRecapReport
 │   ├── 📄 pages/                          # Akun, Beranda, CatatTransaksi, DompetRekening,
 │   │                                      # LaporanAnggaran, MasukDaftar, RiwayatTransaksi, TargetTabungan
-│   ├── 🔌 services/                       # authService, walletService, transactionService,
-│   │                                      # budgetService, goalService, offlineQueue, schemaValidators
-│   ├── 📐 types/finance.ts                # Tipe domain & konstanta kategori/dompet
-│   ├── 🛠️ utils/                          # formatCurrency, dateGrouping, exportRecap, & unit tests
+│   ├── 🪝 hooks/                          # useActiveAvatarTheme (resolusi tema lokal, tengah malam, & jadwal libur)
+│   ├── 🔌 services/                       # authService, userProfileInit, schemaBackfill, walletService, transactionService,
+│   │                                      # budgetService, goalService, seasonalHolidayService, offlineQueue, schemaValidators
+│   ├── 📐 types/                          # finance.ts (domain & konstanta kategori/dompet/role)
+│   ├── 🛠️ utils/                          # formatCurrency, dateGrouping, exportRecap, seasonalTheme, & tests
 │   └── 🧪 __tests__/                      # Integration tests alur 8 halaman SPA
 │
 ├── 🤝 CODE_OF_CONDUCT.md                  # Standar etika interaksi komunitas di repositori

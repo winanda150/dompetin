@@ -12,6 +12,8 @@ import {
   type LegalDocType,
 } from '../../components/LegalDocumentModal';
 import { useAuth } from '../../context/AuthContext';
+import { toLocalDateKey } from '../../utils/dateGrouping';
+import { isValidBirthDateString } from '../../utils/seasonalTheme';
 
 type AuthCardState = 'login' | 'register' | 'forgot' | 'reset-sent';
 type SubmittingAction = 'login' | 'register' | 'google' | 'reset' | 'resend' | null;
@@ -39,6 +41,7 @@ export default function MasukDaftarPage() {
 
   const [cardState, setCardState] = useState<AuthCardState>('login');
   const [displayName, setDisplayName] = useState<string>('');
+  const [birthDate, setBirthDate] = useState<string>('');
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -139,6 +142,13 @@ export default function MasukDaftarPage() {
       setErrorMsg('Nama lengkap maksimal terdiri dari 120 karakter.');
       return;
     }
+    const trimmedBirthDate = birthDate.trim();
+    if (trimmedBirthDate && !isValidBirthDateString(trimmedBirthDate)) {
+      setErrorMsg(
+        'Tanggal lahir belum valid atau melebihi tanggal hari ini.'
+      );
+      return;
+    }
     if (!email.trim()) {
       setErrorMsg('Masukkan alamat email aktif Anda.');
       return;
@@ -162,6 +172,7 @@ export default function MasukDaftarPage() {
         displayName,
         email,
         password,
+        birthDate: trimmedBirthDate || null,
       });
     } catch (err) {
       setErrorMsg(
@@ -511,6 +522,28 @@ export default function MasukDaftarPage() {
                           if (errorMsg) setErrorMsg(null);
                         }}
                         className="min-h-[44px] w-full rounded-md border border-outline-variant/60 bg-surface-container-low px-4 py-2.5 text-body-md text-on-surface placeholder:text-on-surface-variant/60 focus:border-primary focus:outline-none lg:py-3"
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor="register-birthdate"
+                        className="text-label-sm text-on-surface-variant"
+                      >
+                        Tanggal lahir
+                      </label>
+                      <input
+                        id="register-birthdate"
+                        name="birthDate"
+                        type="date"
+                        autoComplete="bday"
+                        max={toLocalDateKey(new Date())}
+                        value={birthDate}
+                        onChange={(e) => {
+                          setBirthDate(e.target.value);
+                          if (errorMsg) setErrorMsg(null);
+                        }}
+                        className="min-h-[44px] w-full rounded-md border border-outline-variant/60 bg-surface-container-low px-4 py-2.5 text-body-md text-on-surface focus:border-primary focus:outline-none lg:py-3"
                       />
                     </div>
 

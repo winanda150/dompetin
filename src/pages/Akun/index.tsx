@@ -5,44 +5,89 @@ import {
   LegalDocumentModal,
   type LegalDocType,
 } from '../../components/LegalDocumentModal';
+import {
+  AvatarThemeBadge,
+  getUserInitials,
+  UserAvatar,
+} from '../../components/UserAvatar';
 import { useAuth } from '../../context/AuthContext';
 import { useFinance } from '../../context/FinanceContext';
 import { useAppNavigation } from '../../context/NavigationContext';
+import { useActiveAvatarTheme } from '../../hooks/useActiveAvatarTheme';
+import { toLocalDateKey } from '../../utils/dateGrouping';
 import { formatRupiah } from '../../utils/formatCurrency';
+import {
+  formatBirthDateId,
+  isValidBirthDateString,
+} from '../../utils/seasonalTheme';
 
-const APP_VERSION = 'v1.2.0';
+const APP_VERSION = 'v1.3.0';
+const DEFAULT_PROFILE_HELPER =
+  'Nama & tanggal lahir akan diperbarui di seluruh akun Dompetin.';
 
-function getUserInitials(nameOrEmail: string | undefined): string {
-  const clean = (nameOrEmail || '').trim();
-  if (!clean) return 'P';
-  const parts = clean.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return clean.slice(0, 2).toUpperCase();
+function GoogleMarkSvg() {
+  return (
+    <svg
+      className="h-4 w-4 shrink-0"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+    >
+      <path
+        fill="#4285F4"
+        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+      />
+      <path
+        fill="#34A853"
+        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+      />
+      <path
+        fill="#EA4335"
+        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+      />
+    </svg>
+  );
 }
 
 export default function AkunPage() {
-  const { user, resetPassword, updateDisplayName, signOutUser } = useAuth();
+  const {
+    user,
+    isFirebaseReady,
+    resetPassword,
+    updateDisplayName,
+    updateProfileInfo,
+    signOutUser,
+  } = useAuth();
   const { wallets, savingGoals, isOffline, pushToast } = useFinance();
   const { navigateTo } = useAppNavigation();
 
+  const avatarTheme = useActiveAvatarTheme(user, isFirebaseReady);
+
   const currentName = user?.displayName || 'Pengguna Dompetin';
   const currentEmail = user?.email || '';
+  const currentBirthDate = user?.birthDate ?? '';
   const isGoogleUser = user?.authProvider === 'google.com';
   const initials = useMemo(
     () => getUserInitials(user?.displayName || user?.email),
     [user?.displayName, user?.email]
   );
+  const formattedBirthDateLong = useMemo(
+    () => formatBirthDateId(user?.birthDate, 'long'),
+    [user?.birthDate]
+  );
 
   const [mobileEditOpen, setMobileEditOpen] = useState<boolean>(false);
   const [nameInput, setNameInput] = useState<string>(currentName);
-  const [nameError, setNameError] = useState<string | null>(null);
-  const [nameStatusText, setNameStatusText] = useState<string>(
-    'Nama tampilan akan diperbarui di seluruh akun Dompetin.'
+  const [birthDateInput, setBirthDateInput] = useState<string>(currentBirthDate);
+  const [profileError, setProfileError] = useState<string | null>(null);
+  const [profileStatusText, setProfileStatusText] = useState<string>(
+    DEFAULT_PROFILE_HELPER
   );
-  const [nameSaved, setNameSaved] = useState<boolean>(false);
-  const [savingName, setSavingName] = useState<boolean>(false);
+  const [profileSaved, setProfileSaved] = useState<boolean>(false);
+  const [savingProfile, setSavingProfile] = useState<boolean>(false);
 
   const [sendingReset, setSendingReset] = useState<boolean>(false);
   const [resetSubText, setResetSubText] = useState<string>(
@@ -52,15 +97,22 @@ export default function AkunPage() {
   const [signingOut, setSigningOut] = useState<boolean>(false);
   const [legalModal, setLegalModal] = useState<LegalDocType | null>(null);
 
+  const mobileFormId = useId();
   const mobileNameId = useId();
+  const mobileBirthId = useId();
   const mobileErrorId = useId();
   const wideNameId = useId();
+  const wideBirthId = useId();
   const wideEmailId = useId();
   const wideErrorId = useId();
 
   useEffect(() => {
     setNameInput(currentName);
   }, [currentName]);
+
+  useEffect(() => {
+    setBirthDateInput(currentBirthDate);
+  }, [currentBirthDate]);
 
   const totalWalletBalance = useMemo(
     () => wallets.reduce((acc, w) => acc + w.balance, 0),
@@ -94,34 +146,51 @@ export default function AkunPage() {
     return `${savingGoals.length} target aktif • ${goalOverallPercent}% tercapai`;
   }, [savingGoals.length, goalOverallPercent]);
 
-  const handleSaveName = async (event: FormEvent) => {
+  const handleSaveProfile = async (event: FormEvent) => {
     event.preventDefault();
-    const clean = nameInput.trim();
-    if (!clean) {
-      setNameError('Nama lengkap tidak boleh kosong.');
+    const cleanName = nameInput.trim();
+    if (!cleanName) {
+      setProfileError('Nama lengkap tidak boleh kosong.');
       return;
     }
-    if (clean.length > 120) {
-      setNameError('Nama lengkap maksimal 120 karakter.');
+    if (cleanName.length > 120) {
+      setProfileError('Nama lengkap maksimal 120 karakter.');
       return;
     }
 
-    setNameError(null);
-    setSavingName(true);
+    const cleanBirth = birthDateInput.trim();
+    if (cleanBirth && !isValidBirthDateString(cleanBirth)) {
+      setProfileError(
+        'Tanggal lahir belum valid atau melebihi tanggal hari ini.'
+      );
+      return;
+    }
+
+    setProfileError(null);
+    setSavingProfile(true);
     try {
-      const saved = await updateDisplayName(clean);
-      setNameInput(saved);
-      setNameStatusText('Perubahan nama tersimpan.');
-      setNameSaved(true);
+      if (typeof updateProfileInfo === 'function') {
+        const saved = await updateProfileInfo({
+          displayName: cleanName,
+          birthDate: cleanBirth || null,
+        });
+        setNameInput(saved.displayName);
+        setBirthDateInput(saved.birthDate ?? '');
+      } else {
+        const savedName = await updateDisplayName(cleanName);
+        setNameInput(savedName);
+      }
+      setProfileStatusText('Perubahan profil tersimpan.');
+      setProfileSaved(true);
       setMobileEditOpen(false);
-      pushToast('Nama profil diperbarui.', 'success');
+      pushToast('Profil akun diperbarui.', 'success');
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Gagal memperbarui nama profil.';
-      setNameError(msg);
+        err instanceof Error ? err.message : 'Gagal memperbarui profil akun.';
+      setProfileError(msg);
       pushToast(msg, 'error');
     } finally {
-      setSavingName(false);
+      setSavingProfile(false);
     }
   };
 
@@ -158,9 +227,7 @@ export default function AkunPage() {
     }
   };
 
-  const authBadgeLabel = isGoogleUser
-    ? 'Masuk dengan Google'
-    : 'Masuk dengan Email & Sandi';
+  const todayMaxDate = toLocalDateKey(new Date());
 
   return (
     <div className="flex flex-col gap-6">
@@ -186,7 +253,7 @@ export default function AkunPage() {
             Akun &amp; Pengaturan
           </h1>
           <p className="text-body-md text-on-surface-variant">
-            Kelola informasi profil, keamanan kata sandi, dan pengaturan akun
+            Kelola informasi profil, keamanan kata sandi, dan preferensi privasi
             Dompetin.
           </p>
         </div>
@@ -205,16 +272,18 @@ export default function AkunPage() {
           className="flex flex-col gap-4 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-6 shadow-ambient"
         >
           <div className="flex items-center gap-4">
-            <div
-              aria-hidden="true"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary font-display text-title-md text-primary-on"
-            >
-              {initials}
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="truncate font-display text-title-md text-on-surface">
-                {currentName}
-              </h2>
+            <UserAvatar
+              initials={initials}
+              theme={avatarTheme}
+              size="md"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="truncate font-display text-title-md text-on-surface">
+                  {currentName}
+                </h2>
+                <AvatarThemeBadge theme={avatarTheme} compact />
+              </div>
               <p className="truncate text-body-md text-on-surface-variant">
                 {currentEmail || 'Akun Dompetin'}
               </p>
@@ -222,41 +291,70 @@ export default function AkunPage() {
           </div>
 
           <div className="flex flex-col gap-2 border-t border-outline-variant/30 pt-3">
-            <span className="inline-flex items-center justify-center gap-1.5 text-label-sm text-on-surface-variant">
-              <Icon
-                name="verified_user"
-                size={16}
-                className="shrink-0 text-primary"
-              />
-              <span>{authBadgeLabel}</span>
-            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span
+                data-auth-provider={isGoogleUser ? 'google' : 'email'}
+                className="inline-flex min-w-0 items-center gap-1.5 text-label-sm text-on-surface-variant"
+              >
+                {isGoogleUser ? (
+                  <GoogleMarkSvg />
+                ) : (
+                  <Icon
+                    name="mail"
+                    size={16}
+                    className="shrink-0 text-primary"
+                  />
+                )}
+                <span className="truncate">
+                  {isGoogleUser ? 'Google' : 'Email & Sandi'}
+                </span>
+              </span>
+
+              <span className="inline-flex shrink-0 items-center gap-1 text-label-sm text-on-surface-variant">
+                <Icon
+                  name="cake"
+                  size={15}
+                  className={
+                    formattedBirthDateLong
+                      ? 'shrink-0 text-primary'
+                      : 'shrink-0 text-on-surface-variant/70'
+                  }
+                />
+                <span>
+                  {formattedBirthDateLong || 'Tanggal lahir belum diisi'}
+                </span>
+              </span>
+            </div>
+
             <button
               type="button"
               aria-expanded={mobileEditOpen}
+              aria-controls={mobileFormId}
               onClick={() => {
                 setMobileEditOpen((prev) => !prev);
-                setNameError(null);
+                setProfileError(null);
               }}
               className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-md bg-surface-container-low px-4 py-2 text-label-md text-primary transition-colors duration-state ease-state hover:bg-surface-variant"
             >
               <Icon name="edit" size={17} />
-              <span>Ubah nama</span>
+              <span>Ubah profil</span>
             </button>
           </div>
 
           {mobileEditOpen ? (
             <form
-              onSubmit={handleSaveName}
-              className="flex flex-col gap-2 border-t border-outline-variant/30 pt-3"
+              id={mobileFormId}
+              onSubmit={handleSaveProfile}
+              className="flex flex-col gap-2.5 border-t border-outline-variant/30 pt-3"
               noValidate
             >
-              <label
-                htmlFor={mobileNameId}
-                className="text-label-sm text-on-surface-variant"
-              >
-                Nama lengkap
-              </label>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor={mobileNameId}
+                  className="text-label-sm text-on-surface-variant"
+                >
+                  Nama lengkap
+                </label>
                 <input
                   id={mobileNameId}
                   name="displayName"
@@ -265,29 +363,56 @@ export default function AkunPage() {
                   required
                   maxLength={120}
                   value={nameInput}
-                  aria-invalid={nameError ? 'true' : 'false'}
-                  aria-describedby={nameError ? mobileErrorId : undefined}
+                  aria-invalid={profileError ? 'true' : 'false'}
+                  aria-describedby={profileError ? mobileErrorId : undefined}
                   onChange={(e) => {
                     setNameInput(e.target.value);
-                    if (nameError) setNameError(null);
+                    if (profileError) setProfileError(null);
                   }}
-                  className="min-h-[44px] min-w-0 flex-1 rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none"
+                  className="min-h-[44px] w-full rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none"
                 />
-                <button
-                  type="submit"
-                  disabled={savingName}
-                  className="min-h-[44px] shrink-0 rounded-md bg-primary px-3.5 py-2 text-label-sm text-primary-on transition-colors duration-state ease-state hover:bg-primary-container disabled:opacity-60"
-                >
-                  {savingName ? 'Menyimpan...' : 'Simpan'}
-                </button>
               </div>
-              {nameError ? (
+
+              <div className="flex flex-col gap-1">
+                <label
+                  htmlFor={mobileBirthId}
+                  className="text-label-sm text-on-surface-variant"
+                >
+                  Tanggal lahir
+                </label>
+                <div className="flex items-center gap-2">
+                  <input
+                    id={mobileBirthId}
+                    name="birthDate"
+                    type="date"
+                    autoComplete="bday"
+                    max={todayMaxDate}
+                    value={birthDateInput}
+                    aria-invalid={profileError ? 'true' : 'false'}
+                    aria-describedby={profileError ? mobileErrorId : undefined}
+                    onChange={(e) => {
+                      setBirthDateInput(e.target.value);
+                      if (profileError) setProfileError(null);
+                    }}
+                    className="min-h-[44px] min-w-0 flex-1 rounded-md border border-outline-variant bg-surface-container-low px-3 py-2 text-body-md text-on-surface focus:border-primary focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingProfile}
+                    className="min-h-[44px] shrink-0 rounded-md bg-primary px-3.5 py-2 text-label-sm text-primary-on transition-colors duration-state ease-state hover:bg-primary-container disabled:opacity-60"
+                  >
+                    {savingProfile ? 'Menyimpan...' : 'Simpan'}
+                  </button>
+                </div>
+              </div>
+
+              {profileError ? (
                 <p
                   id={mobileErrorId}
                   role="alert"
                   className="text-label-sm text-error"
                 >
-                  {nameError}
+                  {profileError}
                 </p>
               ) : null}
             </form>
@@ -399,7 +524,7 @@ export default function AkunPage() {
               <div className="flex items-center justify-between gap-4 p-4">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-container-low text-on-surface-variant">
-                    <Icon name="verified_user" size={20} />
+                    <GoogleMarkSvg />
                   </span>
                   <div className="flex min-w-0 flex-col">
                     <span className="text-label-lg text-on-surface">
@@ -504,29 +629,38 @@ export default function AkunPage() {
             aria-label="Ringkasan Profil"
             className="flex flex-col items-center gap-4 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-6 text-center shadow-ambient"
           >
-            <div
-              aria-hidden="true"
-              className="flex h-16 w-16 items-center justify-center rounded-full bg-primary font-display text-headline-md text-primary-on"
-            >
-              {initials}
-            </div>
+            <UserAvatar
+              initials={initials}
+              theme={avatarTheme}
+              size="lg"
+            />
 
-            <div className="flex w-full min-w-0 flex-col gap-1">
-              <h2 className="truncate font-display text-headline-md text-on-surface">
+            <div className="flex w-full min-w-0 flex-col items-center gap-1">
+              <h2 className="max-w-full truncate font-display text-headline-md text-on-surface">
                 {currentName}
               </h2>
-              <p className="truncate text-body-md text-on-surface-variant">
+              <AvatarThemeBadge theme={avatarTheme} />
+              <p className="max-w-full truncate text-body-md text-on-surface-variant">
                 {currentEmail || 'Akun Dompetin'}
               </p>
             </div>
 
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-container-low px-3 py-1 text-label-sm text-on-surface-variant">
-              <Icon
-                name="verified_user"
-                size={16}
-                className="text-primary"
-              />
-              <span>{authBadgeLabel}</span>
+            <span
+              data-auth-provider={isGoogleUser ? 'google' : 'email'}
+              className="inline-flex items-center gap-1.5 rounded-full bg-surface-container-low px-3 py-1 text-label-sm text-on-surface-variant"
+            >
+              {isGoogleUser ? (
+                <GoogleMarkSvg />
+              ) : (
+                <Icon
+                  name="mail"
+                  size={16}
+                  className="shrink-0 text-primary"
+                />
+              )}
+              <span>
+                {isGoogleUser ? 'Google' : 'Email & Kata Sandi'}
+              </span>
             </span>
 
             {/* Tablet single sync row; Desktop detailed sync rows */}
@@ -700,51 +834,68 @@ export default function AkunPage() {
             </h2>
 
             <form
-              onSubmit={handleSaveName}
+              onSubmit={handleSaveProfile}
               className="grid grid-cols-12 items-end gap-4"
               noValidate
             >
-              <div className="col-span-12 flex flex-col gap-1 lg:col-span-6">
+              <div className="col-span-12 flex flex-col gap-1 sm:col-span-6">
                 <label
                   htmlFor={wideNameId}
                   className="text-label-sm text-on-surface-variant"
                 >
                   Nama lengkap
                 </label>
-                <div className="flex items-center gap-2 lg:block">
-                  <input
-                    id={wideNameId}
-                    name="displayName"
-                    type="text"
-                    autoComplete="name"
-                    required
-                    maxLength={120}
-                    value={nameInput}
-                    aria-invalid={nameError ? 'true' : 'false'}
-                    aria-describedby={nameError ? wideErrorId : undefined}
-                    onChange={(e) => {
-                      setNameInput(e.target.value);
-                      if (nameError) setNameError(null);
-                      if (nameSaved) {
-                        setNameSaved(false);
-                        setNameStatusText(
-                          'Nama tampilan akan diperbarui di seluruh akun Dompetin.'
-                        );
-                      }
-                    }}
-                    className="min-h-[44px] w-full min-w-0 flex-1 rounded-md border border-outline-variant bg-surface-container-low px-4 py-2.5 text-body-md text-on-surface focus:border-primary focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    disabled={savingName}
-                    className="min-h-[44px] shrink-0 rounded-md bg-primary px-4 py-2.5 text-label-lg text-primary-on transition-colors duration-state ease-state hover:bg-primary-container disabled:opacity-60 lg:hidden"
-                  >
-                    {savingName ? 'Menyimpan...' : 'Simpan'}
-                  </button>
-                </div>
+                <input
+                  id={wideNameId}
+                  name="displayName"
+                  type="text"
+                  autoComplete="name"
+                  required
+                  maxLength={120}
+                  value={nameInput}
+                  aria-invalid={profileError ? 'true' : 'false'}
+                  aria-describedby={profileError ? wideErrorId : undefined}
+                  onChange={(e) => {
+                    setNameInput(e.target.value);
+                    if (profileError) setProfileError(null);
+                    if (profileSaved) {
+                      setProfileSaved(false);
+                      setProfileStatusText(DEFAULT_PROFILE_HELPER);
+                    }
+                  }}
+                  className="min-h-[44px] w-full rounded-md border border-outline-variant bg-surface-container-low px-4 py-2.5 text-body-md text-on-surface focus:border-primary focus:outline-none"
+                />
               </div>
 
-              <div className="hidden flex-col gap-1 lg:col-span-6 lg:flex">
+              <div className="col-span-12 flex flex-col gap-1 sm:col-span-6">
+                <label
+                  htmlFor={wideBirthId}
+                  className="text-label-sm text-on-surface-variant"
+                >
+                  Tanggal lahir
+                </label>
+                <input
+                  id={wideBirthId}
+                  name="birthDate"
+                  type="date"
+                  autoComplete="bday"
+                  max={todayMaxDate}
+                  value={birthDateInput}
+                  aria-invalid={profileError ? 'true' : 'false'}
+                  aria-describedby={profileError ? wideErrorId : undefined}
+                  onChange={(e) => {
+                    setBirthDateInput(e.target.value);
+                    if (profileError) setProfileError(null);
+                    if (profileSaved) {
+                      setProfileSaved(false);
+                      setProfileStatusText(DEFAULT_PROFILE_HELPER);
+                    }
+                  }}
+                  className="min-h-[44px] w-full rounded-md border border-outline-variant bg-surface-container-low px-4 py-2.5 text-body-md text-on-surface focus:border-primary focus:outline-none"
+                />
+              </div>
+
+              <div className="hidden flex-col gap-1 lg:col-span-12 lg:flex">
                 <label
                   htmlFor={wideEmailId}
                   className="text-label-sm text-on-surface-variant"
@@ -760,31 +911,31 @@ export default function AkunPage() {
                 />
               </div>
 
-              {nameError ? (
+              {profileError ? (
                 <p
                   id={wideErrorId}
                   role="alert"
                   className="col-span-12 text-label-sm text-error"
                 >
-                  {nameError}
+                  {profileError}
                 </p>
               ) : null}
 
-              <div className="col-span-12 hidden items-center justify-between gap-4 pt-1 lg:flex">
+              <div className="col-span-12 flex items-center justify-end gap-4 pt-1 lg:justify-between">
                 <span
                   role="status"
-                  className={`text-label-sm ${
-                    nameSaved ? 'text-primary' : 'text-on-surface-variant'
+                  className={`hidden text-label-sm lg:inline ${
+                    profileSaved ? 'text-primary' : 'text-on-surface-variant'
                   }`}
                 >
-                  {nameStatusText}
+                  {profileStatusText}
                 </span>
                 <button
                   type="submit"
-                  disabled={savingName}
+                  disabled={savingProfile}
                   className="min-h-[44px] shrink-0 rounded-md bg-primary px-6 py-2.5 text-label-lg text-primary-on transition-colors duration-state ease-state hover:bg-primary-container disabled:opacity-60"
                 >
-                  {savingName ? 'Menyimpan...' : 'Simpan perubahan'}
+                  {savingProfile ? 'Menyimpan...' : 'Simpan perubahan'}
                 </button>
               </div>
             </form>
@@ -852,8 +1003,8 @@ export default function AkunPage() {
               </div>
             ) : (
               <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-container-low text-primary">
-                  <Icon name="verified_user" size={20} />
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-container-low">
+                  <GoogleMarkSvg />
                 </span>
                 <div className="flex min-w-0 flex-col">
                   <span className="text-label-lg text-on-surface">

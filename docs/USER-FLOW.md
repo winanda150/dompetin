@@ -1,6 +1,6 @@
 # User Flow Documentation - Dompetin
 
-> **Tujuan Dokumen:** Memetakan perjalanan pengguna (*user journey*), arsitektur navigasi SPA cerdas di root `/` (v1.2.0), alur tugas inti termasuk ekspor **PDF & Excel (`.xlsx`)**, serta penanganan kondisi khusus (*edge cases*) pada **Dompetin**.
+> **Tujuan Dokumen:** Memetakan perjalanan pengguna (*user journey*), arsitektur navigasi SPA cerdas di root `/` (v1.3.0), alur tugas inti termasuk ekspor **PDF & Excel (`.xlsx`)**, tema avatar musiman & lencana Developer, serta penanganan kondisi khusus (*edge cases*) pada **Dompetin**.
 
 ---
 
@@ -17,7 +17,7 @@ Seluruh halaman berjalan pada satu URL root `/` (*Single Page Application*) tanp
 | **Laporan & Anggaran** (`anggaran`) | Tab 3 (Bottom Nav) | Menu 3 (Sidebar) | Arus kas 3 bulan, *Tren Arus Kas* 3/6 bulan, batas 6 kategori (rekonsiliasi *real-time*), & modal Atur Anggaran |
 | **Dompet & Rekening** (`dompet`) | Kartu di Beranda / Menu *Keuangan & Aset* di Akun | Menu 4 (Sidebar) | Total gabungan, sorotan dompet terpilih, Empty State, Lihat Mutasi, Pindah Saldo, & Tambah Dompet |
 | **Target Tabungan** (`tabungan`) | Kartu di Beranda / Menu *Keuangan & Aset* di Akun | Menu 5 (Sidebar) & Kartu Beranda | Progres gabungan, Buat Target Baru (+ pilih ikon), & Setor Tabungan (+ chip nominal cepat) |
-| **Akun & Pengaturan** (`akun`) | Tab 4 (Bottom Nav) | Footer Profil Sidebar | Profil, ubah nama, akses Dompet & Target (Mobile/Tablet), atur ulang sandi (kondisional Email vs Google), status sinkronisasi, info legal, versi `v1.2.0`, & Keluar akun |
+| **Akun & Pengaturan** (`akun`) | Tab 4 (Bottom Nav) | Footer Profil Sidebar | Profil (+ avatar medali/lencana dinamis), ubah nama & tanggal lahir, akses Dompet & Target (Mobile/Tablet), atur ulang sandi (kondisional Email vs Google), status sinkronisasi, info legal, versi `v1.3.0`, & Keluar akun |
 
 **Aturan Interaksi Shell (v1.2.0):**
 - **Smart Bottom Navigation (4 Tab):** Navigasi bawah Mobile & Tablet menampilkan **Beranda · Transaksi · Anggaran · Akun**. Membuka sub-halaman seperti *Dompet & Rekening* atau *Target Tabungan* dari Beranda atau Akun mempertahankan konteks navigasi sebelumnya.
@@ -41,14 +41,14 @@ Seluruh halaman berjalan pada satu URL root `/` (*Single Page Application*) tanp
        ┌──────────────────────────┼───────────────────────────┐
        ▼                          ▼                           ▼
   [Tab: Masuk]               [Tab: Daftar]         [Klik "Lupa kata sandi?"]
-1. Isi Email & Sandi       1. Isi Nama, Email, Sandi          │
-2. Checkbox "Ingat sesi"   2. Centang persetujuan             ▼
-   (default: tercentang)      Syarat & Ketentuan &  [State: Lupa Kata Sandi]
-3. Klik "Masuk" / Google      Kebijakan Privasi     1. Isi email terdaftar
-       │                      (bisa buka modal)     2. Klik "Kirim tautan reset"
-       │                   3. Klik "Buat akun"      3. Firebase kirim email reset
-       │                   4. Init profil, budget,  4. State: "Tautan reset terkirim"
-       │                      & dompet awal            (Kirim ulang / Kembali)
+1. Isi Email & Sandi       1. Isi Nama, Tgl Lahir       │
+2. Checkbox "Ingat sesi"      (opsional), Email, Sandi  ▼
+   (default: tercentang)   2. Centang persetujuan  [State: Lupa Kata Sandi]
+3. Klik "Masuk" / Google      Syarat & Ketentuan & 1. Isi email terdaftar
+       │                      Kebijakan Privasi    2. Klik "Kirim tautan reset"
+       │                   3. Klik "Buat akun"     3. Firebase kirim email reset
+       │                   4. Init profil, budget, 4. State: "Tautan reset terkirim"
+       │                      & dompet awal           (Kirim ulang / Kembali)
        │                          │                           │
        ├──► [Sukses] ─────────────┴──► [Beranda]              ▼
        │                                           [Atur sandi baru di email]
@@ -138,12 +138,13 @@ Seluruh halaman berjalan pada satu URL root `/` (*Single Page Application*) tanp
 ## 8. Alur 7: Akun, Keamanan (Email vs Google) & Sinkronisasi Offline
 
 ### Halaman Akun & Pengaturan
-1. Pengguna membuka **Akun** melalui Tab 4 navigasi bawah (Mobile/Tablet) atau mengklik profil pengguna di footer sidebar kiri (Desktop).
-2. **Ubah Nama:** Pengguna dapat mengubah *Nama lengkap* lalu menekan **Simpan** / **Simpan perubahan** untuk memperbarui nama tampilan di seluruh akun.
-3. **Keamanan Kondisional (Email vs Google):**
-   - Jika login dengan **Email & Sandi**, lencana profil menampilkan *Masuk dengan Email & Sandi* dan tombol **Atur Ulang Kata Sandi** tersedia untuk mengirim tautan reset ke email terdaftar.
-   - Jika login dengan **Google**, kata sandi dikelola oleh Google sehingga lencana menampilkan *Masuk dengan Google* dan opsi **Atur Ulang Kata Sandi** disembunyikan (atau berstatus non-klik).
-4. **Akses Keuangan & Keluar Akun:** Di Mobile/Tablet, pengguna dapat membuka *Dompet & Rekening* atau *Target Tabungan* dari bagian *Keuangan & Aset*. Tombol **Keluar dari akun** berada di bagian bawah halaman Akun.
+1. Pengguna membuka **Akun** melalui Tab 4 navigasi bawah (Mobile/Tablet) atau mengklik profil pengguna (dengan avatar mini yang tersinkronisasi) di footer sidebar kiri (Desktop).
+2. **Ubah Nama & Tanggal Lahir:** Pengguna dapat mengubah *Nama lengkap* dan mengisi/memperbarui *Tanggal lahir* opsional (`birthDate`), lalu menekan **Simpan** / **Simpan perubahan** untuk memperbarui profil di seluruh akun.
+3. **Tema Avatar & Lencana Otomatis:** Avatar di halaman **Akun** dan *sidebar* desktop otomatis menampilkan ornamen medali sesuai prioritas tanggal kalender lokal (`Happy Birthday` → `Idulfitri` → `Hari Natal` → `Tahun Baru` dinamis → `17 Agustus` → `Developer` / Standar) dan berganti tepat pukul `00:00` WIB/WITA/WIT.
+4. **Keamanan Kondisional (Email vs Google):**
+   - Jika login dengan **Email & Sandi**, lencana profil menampilkan ikon `mail` (**Email & Kata Sandi** / **Email & Sandi**) dan tombol **Atur Ulang Kata Sandi** tersedia untuk mengirim tautan reset ke email terdaftar.
+   - Jika login dengan **Google**, kata sandi dikelola oleh Google sehingga lencana menampilkan ikon **Google** dan opsi **Atur Ulang Kata Sandi** disembunyikan (atau berstatus non-klik).
+5. **Akses Keuangan & Keluar Akun:** Di Mobile/Tablet, pengguna dapat membuka *Dompet & Rekening* atau *Target Tabungan* dari bagian *Keuangan & Aset*. Tombol **Keluar dari akun** berada di bagian bawah halaman Akun.
 
 ### Alur Simpan Offline → Sinkronisasi Firebase
 1. Saat koneksi internet terputus (*offline*), pengguna tetap dapat mencatat transaksi, menambah dompet, atau melakukan pembaruan lainnya seperti biasa.

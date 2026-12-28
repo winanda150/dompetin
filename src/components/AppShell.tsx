@@ -7,6 +7,8 @@ import {
 } from '../context/NavigationContext';
 import { DompetinLogoIcon } from './DompetinLogo';
 import { Icon } from './Icon';
+import { getUserInitials, UserAvatar } from './UserAvatar';
+import { useActiveAvatarTheme } from '../hooks/useActiveAvatarTheme';
 
 interface NavItem {
   page: AppPageId;
@@ -44,16 +46,6 @@ const DESKTOP_NAV_ITEMS: NavItem[] = [
   },
 ];
 
-function getUserInitials(nameOrEmail: string | undefined): string {
-  const clean = (nameOrEmail || '').trim();
-  if (!clean) return 'P';
-  const parts = clean.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }
-  return clean.slice(0, 2).toUpperCase();
-}
-
 // Mobile & Tablet (< 1024px): Bottom Navigation Bar 4 tab utama (Opsi A: Beranda · Transaksi · Anggaran · Akun)
 const MOBILE_NAV_ITEMS: NavItem[] = [
   { page: 'beranda', label: 'Beranda', shortLabel: 'Beranda', icon: 'home' },
@@ -90,9 +82,10 @@ const PAGE_TITLES: Record<AppPageId, string> = {
 };
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, isFirebaseReady } = useAuth();
   const { isOffline, toasts, dismissToast } = useFinance();
   const { activePage, activeBottomNavPage, navigateTo } = useAppNavigation();
+  const avatarTheme = useActiveAvatarTheme(user, isFirebaseReady);
 
   // Layar fokus tanpa distraksi navigasi utama
   const isFocusedFlow = activePage === 'catat';
@@ -223,16 +216,12 @@ export function AppShell({ children }: { children: ReactNode }) {
                 : 'text-on-surface hover:bg-surface-container-low'
             }`}
           >
-            <span
-              aria-hidden="true"
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-label-lg ${
-                activePage === 'akun'
-                  ? 'bg-primary text-primary-on'
-                  : 'bg-surface-variant text-primary'
-              }`}
-            >
-              {getUserInitials(user?.displayName || user?.email)}
-            </span>
+            <UserAvatar
+              initials={getUserInitials(user?.displayName || user?.email)}
+              theme={avatarTheme}
+              size="sm"
+              activeInSidebar={activePage === 'akun'}
+            />
             <span className="min-w-0 flex-1">
               <span
                 className={`block truncate font-display text-label-lg ${

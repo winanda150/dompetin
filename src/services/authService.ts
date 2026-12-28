@@ -16,6 +16,10 @@ import {
 } from 'firebase/auth';
 import { auth, isFirebaseConfigured } from '../config/firebaseAuth';
 import type { UserProfile } from '../types/finance';
+import {
+  isValidBirthDateString,
+  normalizeBirthDate,
+} from '../utils/seasonalTheme';
 
 const MAX_DISPLAY_NAME_LENGTH = 120;
 let pendingExplicitAuthCount = 0;
@@ -37,6 +41,7 @@ export async function ensureUserInitialized(
   firebaseUser: User,
   options?: {
     preferredDisplayName?: string;
+    birthDate?: string | null;
     createDefaultWallet?: boolean;
   }
 ): Promise<UserProfile> {
@@ -44,6 +49,42 @@ export async function ensureUserInitialized(
     './userProfileInit'
   );
   return initProfile(firebaseUser, options);
+}
+
+export async function subscribeUserProfileDoc(
+  uid: string,
+  onProfileChange: (profile: UserProfile) => void
+): Promise<Unsubscribe> {
+  if (!isFirebaseConfigured || !uid) {
+    return () => {};
+  }
+  const [{ doc, onSnapshot }, { db }, { normalizeUserProfile }] =
+    await Promise.all([
+      import('firebase/firestore'),
+      import('../config/firebase'),
+      import('./schemaValidators'),
+    ]);
+  if (!db) {
+    return () => {};
+  }
+  return onSnapshot(
+    doc(db, 'users', uid),
+    (snap) => {
+      if (snap.exists()) {
+        const data = snap.data();
+        onProfileChange(normalizeUserProfile(uid, data));
+        if (!snap.metadata?.fromCache) {
+          void import('./userProfileInit').then(
+            ({ syncMissingUserProfileFields }) =>
+              syncMissingUserProfileFields(uid, data)
+          );
+        }
+      }
+    },
+    () => {
+      // Abaikan error jaringan sementara; cache persistentLocalCache tetap aktif
+    }
+  );
 }
 
 export function subscribeFirebaseAuthState(
@@ -122,6 +163,7 @@ export async function registerWithEmail(params: {
   displayName: string;
   email: string;
   password: string;
+  birthDate?: string | null;
   createDefaultWallet?: boolean;
 }): Promise<UserProfile> {
   const firebaseAuth = requireFirebaseAuthOnly();
@@ -135,6 +177,17 @@ export async function registerWithEmail(params: {
     );
   }
 
+  const rawBirthDate = (params.birthDate ?? '').trim();
+  let normalizedBirthDate: string | null = null;
+  if (rawBirthDate) {
+    if (!isValidBirthDateString(rawBirthDate)) {
+      throw new Error(
+        'Tanggal lahir belum valid atau melebihi tanggal hari ini.'
+      );
+    }
+    normalizedBirthDate = normalizeBirthDate(rawBirthDate);
+  }
+
   pendingExplicitAuthCount += 1;
   try {
     await setPersistence(firebaseAuth, browserLocalPersistence);
@@ -146,6 +199,7 @@ export async function registerWithEmail(params: {
     await updateProfile(credential.user, { displayName: cleanName });
     return await ensureUserInitialized(credential.user, {
       preferredDisplayName: cleanName,
+      birthDate: normalizedBirthDate,
       createDefaultWallet: params.createDefaultWallet ?? true,
     });
   } catch (err) {
@@ -199,11 +253,14 @@ export async function sendPasswordReset(email: string): Promise<void> {
   }
 }
 
-export async function updateUserDisplayName(
+export async function updateUserProfile(
   uid: string,
-  displayName: string
-): Promise<string> {
-  const cleanName = displayName.trim();
+  input: {
+    displayName: string;
+    birthDate?: string | null;
+  }
+): Promise<{ displayName: string; birthDate: string | null }> {
+  const cleanName = input.displayName.trim();
   if (!cleanName) {
     throw new Error('Nama lengkap tidak boleh kosong.');
   }
@@ -211,6 +268,20 @@ export async function updateUserDisplayName(
     throw new Error(
       `Nama lengkap maksimal ${MAX_DISPLAY_NAME_LENGTH} karakter.`
     );
+  }
+
+  const hasBirthDateField = input.birthDate !== undefined;
+  let normalizedBirthDate: string | null = null;
+  if (typeof input.birthDate === 'string') {
+    const trimmedBirth = input.birthDate.trim();
+    if (trimmedBirth) {
+      if (!isValidBirthDateString(trimmedBirth)) {
+        throw new Error(
+          'Tanggal lahir belum valid atau melebihi tanggal hari ini.'
+        );
+      }
+      normalizedBirthDate = normalizeBirthDate(trimmedBirth);
+    }
   }
 
   const firebaseAuth = requireFirebaseAuthOnly();
@@ -226,13 +297,28 @@ export async function updateUserDisplayName(
   ]);
 
   if (db) {
-    await updateDoc(doc(db, 'users', uid), {
+    const patch: Record<string, unknown> = {
       displayName: cleanName,
       updatedAt: Timestamp.now(),
-    });
+    };
+    if (hasBirthDateField) {
+      patch.birthDate = normalizedBirthDate;
+    }
+    await updateDoc(doc(db, 'users', uid), patch);
   }
 
-  return cleanName;
+  return {
+    displayName: cleanName,
+    birthDate: normalizedBirthDate,
+  };
+}
+
+export async function updateUserDisplayName(
+  uid: string,
+  displayName: string
+): Promise<string> {
+  const res = await updateUserProfile(uid, { displayName });
+  return res.displayName;
 }
 
 export async function logoutFirebaseUser(): Promise<void> {

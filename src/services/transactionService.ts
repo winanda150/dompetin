@@ -27,6 +27,22 @@ import {
   normalizeTransaction,
   normalizeWallet,
 } from './schemaValidators';
+import {
+  buildSubcollectionEntriesFromDocs,
+  syncMissingSubcollectionDocs,
+} from './schemaBackfill';
+
+function backfillTransactionsSnapshot(
+  uid: string,
+  docs: ReadonlyArray<{ id: string; data: () => Record<string, unknown> }>,
+  fromCache?: boolean
+): void {
+  if (fromCache || docs.length === 0) return;
+  const entries = buildSubcollectionEntriesFromDocs('transactions', docs);
+  if (entries.length > 0) {
+    void syncMissingSubcollectionDocs(uid, 'transactions', entries);
+  }
+}
 
 export const TRANSACTIONS_PAGE_SIZE = 10;
 const MAX_RUPIAH_LIMIT = 1_000_000_000_000;
@@ -84,6 +100,7 @@ export function subscribeRecentTransactions(
     q,
     (snap) => {
       onNext(snap.docs.map((d) => normalizeTransaction(d.id, d.data())));
+      backfillTransactionsSnapshot(uid, snap.docs, snap.metadata?.fromCache);
     },
     (err) => {
       onError(new Error(err.message || 'Gagal memuat transaksi terbaru.'));
@@ -127,6 +144,7 @@ export function subscribeFirstTransactionsPage(
         hasMore,
         cursor: hasMore ? lastDoc : null,
       });
+      backfillTransactionsSnapshot(uid, pageDocs, snap.metadata?.fromCache);
     },
     (err) => {
       onError(new Error(err.message || 'Gagal memuat riwayat transaksi.'));
@@ -157,6 +175,7 @@ export async function fetchNextTransactionsPage(
     ? snap.docs.slice(0, TRANSACTIONS_PAGE_SIZE)
     : snap.docs;
   const lastDoc = pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null;
+  backfillTransactionsSnapshot(uid, pageDocs, snap.metadata?.fromCache);
 
   return {
     items: pageDocs.map((d) => normalizeTransaction(d.id, d.data())),
@@ -187,6 +206,7 @@ export function subscribeWalletMutations(
     q,
     (snap) => {
       onNext(snap.docs.map((d) => normalizeTransaction(d.id, d.data())));
+      backfillTransactionsSnapshot(uid, snap.docs, snap.metadata?.fromCache);
     },
     (err) => {
       onError(new Error(err.message || 'Gagal memuat mutasi dompet.'));
@@ -226,6 +246,7 @@ export function subscribeTransactionsForMonths(
     q,
     (snap) => {
       onNext(snap.docs.map((d) => normalizeTransaction(d.id, d.data())));
+      backfillTransactionsSnapshot(uid, snap.docs, snap.metadata?.fromCache);
     },
     (err) => {
       onError(
@@ -326,6 +347,10 @@ export async function recordTransaction(
       totalSpent: nextTotalSpent,
       totalIncome: nextTotalIncome,
       categories: nextCategories,
+      createdAt:
+        budgetSnap.exists() && budgetSnap.data().createdAt
+          ? budgetSnap.data().createdAt
+          : now,
       updatedAt: now,
     });
 
@@ -336,6 +361,7 @@ export async function recordTransaction(
       targetWalletId: null,
       category: input.category.trim(),
       note: input.note?.trim() || null,
+      goalId: null,
       occurredAt: occurredTimestamp,
       monthKey,
       createdAt: createdTimestamp,
@@ -502,6 +528,10 @@ export async function editTransaction(
         totalSpent: finalBudget.totalSpent,
         totalIncome: finalBudget.totalIncome,
         categories: finalBudget.categories,
+        createdAt:
+          oldBudgetSnap.exists() && oldBudgetSnap.data().createdAt
+            ? oldBudgetSnap.data().createdAt
+            : now,
         updatedAt: now,
       });
     } else {
@@ -515,6 +545,7 @@ export async function editTransaction(
           totalSpent: revertedOld.totalSpent,
           totalIncome: revertedOld.totalIncome,
           categories: revertedOld.categories,
+          createdAt: oldBudgetSnap.data().createdAt || now,
           updatedAt: now,
         });
       }
@@ -528,6 +559,10 @@ export async function editTransaction(
         totalSpent: updatedNew.totalSpent,
         totalIncome: updatedNew.totalIncome,
         categories: updatedNew.categories,
+        createdAt:
+          newBudgetSnap.exists() && newBudgetSnap.data().createdAt
+            ? newBudgetSnap.data().createdAt
+            : now,
         updatedAt: now,
       });
     }
@@ -539,6 +574,10 @@ export async function editTransaction(
       targetWalletId: null,
       category: input.category.trim(),
       note: input.note?.trim() || null,
+      goalId:
+        typeof rawExisting.goalId === 'string' || rawExisting.goalId === null
+          ? rawExisting.goalId
+          : null,
       occurredAt: Timestamp.fromDate(input.occurredAt),
       monthKey: newMonthKey,
       createdAt:
@@ -645,6 +684,7 @@ export async function removeTransaction(
           totalSpent: nextSpent,
           totalIncome: nextIncome,
           categories: nextCategories,
+          createdAt: budgetSnap.data().createdAt || now,
           updatedAt: now,
         });
       }

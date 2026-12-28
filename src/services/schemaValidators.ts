@@ -6,12 +6,18 @@ import {
   type Budget,
   type BudgetCategoriesMap,
   type SavingGoal,
+  type SeasonalHolidayConfig,
   type Transaction,
   type TransactionType,
   type UserProfile,
+  type UserRole,
   type Wallet,
   type WalletType,
 } from '../types/finance';
+import {
+  BIRTH_DATE_PATTERN,
+  normalizeBirthDate,
+} from '../utils/seasonalTheme';
 
 export function parseDateValue(raw: unknown, fallback: Date = new Date()): Date {
   if (raw instanceof Timestamp) {
@@ -40,6 +46,9 @@ export function normalizeUserProfile(uid: string, data: DocumentData): UserProfi
   const providerRaw = data.authProvider;
   const authProvider: AuthProviderType =
     providerRaw === 'google.com' ? 'google.com' : 'password';
+  const role: UserRole | null =
+    data.role === 'developer' ? 'developer' : null;
+  const birthDate = normalizeBirthDate(data.birthDate);
 
   return {
     uid,
@@ -50,8 +59,38 @@ export function normalizeUserProfile(uid: string, data: DocumentData): UserProfi
     email: typeof data.email === 'string' ? data.email : '',
     currency: 'IDR',
     authProvider,
+    role,
+    birthDate,
     createdAt: parseDateValue(data.createdAt),
   };
+}
+
+export function normalizeSeasonalHolidayConfig(
+  data?: DocumentData | null
+): SeasonalHolidayConfig {
+  if (!data || typeof data !== 'object') {
+    return {};
+  }
+  const rawMap = data.idulfitriByYear;
+  if (!rawMap || typeof rawMap !== 'object') {
+    return {};
+  }
+
+  const cleaned: Record<string, string[]> = {};
+  for (const [yearKey, rawDates] of Object.entries(
+    rawMap as Record<string, unknown>
+  )) {
+    if (!/^\d{4}$/.test(yearKey) || !Array.isArray(rawDates)) continue;
+    const validDates = rawDates
+      .filter((item): item is string => typeof item === 'string')
+      .map((item) => item.trim())
+      .filter((item) => BIRTH_DATE_PATTERN.test(item));
+    if (validDates.length > 0) {
+      cleaned[yearKey] = validDates;
+    }
+  }
+
+  return Object.keys(cleaned).length > 0 ? { idulfitriByYear: cleaned } : {};
 }
 
 export function normalizeWallet(id: string, data: DocumentData): Wallet {

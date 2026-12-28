@@ -18,6 +18,7 @@ const mockSaveMonthlyBudgetLimits = vi.fn();
 const mockCreateSavingGoal = vi.fn();
 const mockDepositToSavingGoal = vi.fn();
 const mockUpdateUserDisplayName = vi.fn();
+const mockUpdateUserProfile = vi.fn();
 
 vi.mock('../walletService', () => ({
   createWallet: (...args: unknown[]) => mockCreateWallet(...args),
@@ -45,6 +46,8 @@ vi.mock('../goalService', () => ({
 vi.mock('../authService', () => ({
   updateUserDisplayName: (...args: unknown[]) =>
     mockUpdateUserDisplayName(...args),
+  updateUserProfile: (...args: unknown[]) =>
+    mockUpdateUserProfile(...args),
 }));
 
 describe('offlineQueue & silent Firebase sync', () => {
@@ -61,6 +64,7 @@ describe('offlineQueue & silent Firebase sync', () => {
     mockCreateSavingGoal.mockReset();
     mockDepositToSavingGoal.mockReset();
     mockUpdateUserDisplayName.mockReset();
+    mockUpdateUserProfile.mockReset();
     Object.defineProperty(window.navigator, 'onLine', {
       value: true,
       configurable: true,
@@ -278,6 +282,33 @@ describe('offlineQueue & silent Firebase sync', () => {
       goalId: 'real_goal_77',
       walletId: 'bca_1',
       amount: 250000,
+    });
+    expect(await listPendingOfflineOps(uid)).toHaveLength(0);
+  });
+
+  it('menyinkronkan pembaruan profil lengkap (nama dan tanggal lahir) saat kembali online', async () => {
+    mockUpdateUserProfile.mockResolvedValue({
+      displayName: 'Raka Pratama',
+      birthDate: '1998-05-14',
+    });
+
+    await enqueueOfflineOp(uid, {
+      kind: 'updateUserProfile',
+      displayName: 'Raka Pratama',
+      birthDate: '1998-05-14',
+    });
+
+    const onProfileSynced = vi.fn();
+    const synced = await flushOfflineQueue(uid, { onProfileSynced });
+
+    expect(synced).toBe(1);
+    expect(mockUpdateUserProfile).toHaveBeenCalledWith(uid, {
+      displayName: 'Raka Pratama',
+      birthDate: '1998-05-14',
+    });
+    expect(onProfileSynced).toHaveBeenCalledWith({
+      displayName: 'Raka Pratama',
+      birthDate: '1998-05-14',
     });
     expect(await listPendingOfflineOps(uid)).toHaveLength(0);
   });

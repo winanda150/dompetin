@@ -8,6 +8,10 @@ import {
   type ReactNode,
 } from 'react';
 import type { UserProfile } from '../types/finance';
+import {
+  isValidBirthDateString,
+  normalizeBirthDate,
+} from '../utils/seasonalTheme';
 
 const AUTH_SESSION_HINT_KEY = 'dompetin_auth_hint';
 
@@ -128,12 +132,21 @@ interface AuthContextValue {
     displayName: string;
     email: string;
     password: string;
+    birthDate?: string | null;
     createDefaultWallet?: boolean;
   }) => Promise<void>;
   signInGoogle: () => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   updateDisplayName: (displayName: string) => Promise<string>;
+  updateProfileInfo: (input: {
+    displayName: string;
+    birthDate?: string | null;
+  }) => Promise<{ displayName: string; birthDate: string | null }>;
   syncDisplayNameLocally?: (displayName: string) => void;
+  syncProfileLocally?: (patch: {
+    displayName?: string;
+    birthDate?: string | null;
+  }) => void;
   signOutUser: () => Promise<void>;
 }
 
@@ -153,8 +166,64 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     let cancelled = false;
     let unsubscribeAuth: (() => void) | null = null;
+    let unsubscribeProfileDoc: (() => void) | null = null;
     let rafId: number | null = null;
     let timerId: ReturnType<typeof setTimeout> | null = null;
+
+    const applyPendingProfileOverlay = async (
+      uid: string,
+      baseProfile: UserProfile
+    ): Promise<UserProfile> => {
+      let nextProfile = baseProfile;
+      try {
+        const { listPendingOfflineOps } = await import(
+          '../services/offlineQueue'
+        );
+        const pending = await listPendingOfflineOps(uid);
+        for (const op of pending) {
+          if (op.payload.kind === 'updateDisplayName') {
+            nextProfile = {
+              ...nextProfile,
+              displayName: op.payload.displayName,
+            };
+          } else if (op.payload.kind === 'updateUserProfile') {
+            nextProfile = {
+              ...nextProfile,
+              displayName: op.payload.displayName,
+              birthDate: op.payload.birthDate,
+            };
+          }
+        }
+      } catch {
+        // Abaikan jika IndexedDB belum siap
+      }
+      return nextProfile;
+    };
+
+    const attachProfileListener = (uid: string) => {
+      unsubscribeProfileDoc?.();
+      unsubscribeProfileDoc = null;
+      void loadAuthService().then(async (svc) => {
+        if (cancelled || typeof svc.subscribeUserProfileDoc !== 'function') {
+          return;
+        }
+        const unsub = await svc.subscribeUserProfileDoc(
+          uid,
+          async (docProfile) => {
+            if (cancelled) return;
+            const overlaid = await applyPendingProfileOverlay(uid, docProfile);
+            if (!cancelled) {
+              setUser((prev) => (prev?.uid === uid ? overlaid : prev));
+            }
+          }
+        );
+        if (cancelled) {
+          unsub();
+        } else {
+          unsubscribeProfileDoc = unsub;
+        }
+      });
+    };
 
     const startSubscription = () => {
       void loadAuthService().then((svc) => {
@@ -162,6 +231,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         unsubscribeAuth = svc.subscribeFirebaseAuthState(async (firebaseUser) => {
           if (cancelled) return;
           if (!firebaseUser) {
+            unsubscribeProfileDoc?.();
+            unsubscribeProfileDoc = null;
             clearSavedAuthHint();
             setUser(null);
             setLoading(false);
@@ -172,6 +243,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Bila alur login/registrasi eksplisit sedang berjalan, biarkan handler
           // eksplisit menyelesaikan updateProfile & ensureUserInitialized tanpa race.
           if (svc.isExplicitAuthFlowInProgress()) {
+            attachProfileListener(firebaseUser.uid);
             return;
           }
 
@@ -194,30 +266,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 firebaseUser.providerData[0]?.providerId === 'google.com'
                   ? 'google.com'
                   : 'password',
+              role: null,
+              birthDate: null,
               createdAt: new Date(),
             };
           }
 
-          try {
-            const { listPendingOfflineOps } = await import(
-              '../services/offlineQueue'
-            );
-            const pending = await listPendingOfflineOps(firebaseUser.uid);
-            for (const op of pending) {
-              if (op.payload.kind === 'updateDisplayName') {
-                resolvedProfile = {
-                  ...resolvedProfile,
-                  displayName: op.payload.displayName,
-                };
-              }
-            }
-          } catch {
-            // Abaikan jika IndexedDB belum siap
-          }
+          resolvedProfile = await applyPendingProfileOverlay(
+            firebaseUser.uid,
+            resolvedProfile
+          );
 
           if (!cancelled) {
             setUser(resolvedProfile);
             setLoading(false);
+            attachProfileListener(firebaseUser.uid);
           }
         });
       });
@@ -241,9 +304,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (timerId !== null) {
         clearTimeout(timerId);
       }
+      unsubscribeProfileDoc?.();
       unsubscribeAuth?.();
     };
   }, []);
+
+  useEffect(() => {
+    const uid = user?.uid;
+    if (!isFirebaseConfigured || !uid) {
+      return;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      if (cancelled) return;
+      void import('../services/schemaBackfill').then(
+        ({ runUserCollectionsSchemaSweep }) => {
+          if (!cancelled) {
+            void runUserCollectionsSchemaSweep(uid);
+          }
+        }
+      );
+    }, 1200);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [user?.uid]);
 
   const signInEmail = useCallback(
     async (email: string, password: string, rememberSession = true) => {
@@ -261,6 +349,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       displayName: string;
       email: string;
       password: string;
+      birthDate?: string | null;
       createDefaultWallet?: boolean;
     }) => {
       const svc = await loadAuthService();
@@ -287,12 +376,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await svc.sendPasswordReset(email);
   }, []);
 
-  const updateDisplayName = useCallback(
-    async (displayName: string): Promise<string> => {
+  const updateProfileInfo = useCallback(
+    async (input: {
+      displayName: string;
+      birthDate?: string | null;
+    }): Promise<{ displayName: string; birthDate: string | null }> => {
       if (!user) {
         throw new Error('Silakan masuk terlebih dulu.');
       }
-      const cleanName = displayName.trim();
+      const cleanName = input.displayName.trim();
       if (!cleanName) {
         throw new Error('Nama lengkap tidak boleh kosong.');
       }
@@ -300,38 +392,87 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         throw new Error('Nama lengkap maksimal 120 karakter.');
       }
 
+      const hasBirthDateField = input.birthDate !== undefined;
+      let nextBirthDate: string | null = user.birthDate ?? null;
+      if (hasBirthDateField) {
+        const trimmedBirth = (input.birthDate ?? '').trim();
+        if (!trimmedBirth) {
+          nextBirthDate = null;
+        } else {
+          if (!isValidBirthDateString(trimmedBirth)) {
+            throw new Error(
+              'Tanggal lahir belum valid atau melebihi tanggal hari ini.'
+            );
+          }
+          nextBirthDate = normalizeBirthDate(trimmedBirth);
+        }
+      }
+
       const { enqueueOfflineOp, isOfflineNetworkError } = await import(
         '../services/offlineQueue'
       );
 
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        await enqueueOfflineOp(user.uid, {
-          kind: 'updateDisplayName',
-          displayName: cleanName,
-        });
+      const applyLocally = (
+        savedName: string,
+        savedBirthDate: string | null
+      ) => {
         setUser((prev) =>
-          prev ? { ...prev, displayName: cleanName } : prev
+          prev
+            ? {
+                ...prev,
+                displayName: savedName,
+                ...(hasBirthDateField ? { birthDate: savedBirthDate } : {}),
+              }
+            : prev
         );
-        return cleanName;
-      }
+      };
 
-      try {
-        const svc = await loadAuthService();
-        const savedName = await svc.updateUserDisplayName(user.uid, cleanName);
-        setUser((prev) =>
-          prev ? { ...prev, displayName: savedName } : prev
-        );
-        return savedName;
-      } catch (err) {
-        if (isOfflineNetworkError(err)) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (hasBirthDateField) {
+          await enqueueOfflineOp(user.uid, {
+            kind: 'updateUserProfile',
+            displayName: cleanName,
+            birthDate: nextBirthDate,
+          });
+        } else {
           await enqueueOfflineOp(user.uid, {
             kind: 'updateDisplayName',
             displayName: cleanName,
           });
-          setUser((prev) =>
-            prev ? { ...prev, displayName: cleanName } : prev
-          );
-          return cleanName;
+        }
+        applyLocally(cleanName, nextBirthDate);
+        return { displayName: cleanName, birthDate: nextBirthDate };
+      }
+
+      try {
+        const svc = await loadAuthService();
+        if (hasBirthDateField) {
+          const saved = await svc.updateUserProfile(user.uid, {
+            displayName: cleanName,
+            birthDate: nextBirthDate,
+          });
+          applyLocally(saved.displayName, saved.birthDate);
+          return saved;
+        }
+        const savedName = await svc.updateUserDisplayName(user.uid, cleanName);
+        applyLocally(savedName, nextBirthDate);
+        return { displayName: savedName, birthDate: nextBirthDate };
+      } catch (err) {
+        if (isOfflineNetworkError(err)) {
+          if (hasBirthDateField) {
+            await enqueueOfflineOp(user.uid, {
+              kind: 'updateUserProfile',
+              displayName: cleanName,
+              birthDate: nextBirthDate,
+            });
+          } else {
+            await enqueueOfflineOp(user.uid, {
+              kind: 'updateDisplayName',
+              displayName: cleanName,
+            });
+          }
+          applyLocally(cleanName, nextBirthDate);
+          return { displayName: cleanName, birthDate: nextBirthDate };
         }
         throw err;
       }
@@ -339,9 +480,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [user]
   );
 
+  const updateDisplayName = useCallback(
+    async (displayName: string): Promise<string> => {
+      const res = await updateProfileInfo({ displayName });
+      return res.displayName;
+    },
+    [updateProfileInfo]
+  );
+
   const syncDisplayNameLocally = useCallback((displayName: string) => {
     setUser((prev) => (prev ? { ...prev, displayName } : prev));
   }, []);
+
+  const syncProfileLocally = useCallback(
+    (patch: { displayName?: string; birthDate?: string | null }) => {
+      setUser((prev) =>
+        prev
+          ? {
+              ...prev,
+              ...(patch.displayName !== undefined
+                ? { displayName: patch.displayName }
+                : {}),
+              ...(patch.birthDate !== undefined
+                ? { birthDate: patch.birthDate }
+                : {}),
+            }
+          : prev
+      );
+    },
+    []
+  );
 
   const signOutUser = useCallback(async () => {
     const currentUid = user?.uid;
@@ -370,7 +538,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInGoogle,
       resetPassword,
       updateDisplayName,
+      updateProfileInfo,
       syncDisplayNameLocally,
+      syncProfileLocally,
       signOutUser,
     }),
     [
@@ -381,7 +551,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signInGoogle,
       resetPassword,
       updateDisplayName,
+      updateProfileInfo,
       syncDisplayNameLocally,
+      syncProfileLocally,
       signOutUser,
     ]
   );

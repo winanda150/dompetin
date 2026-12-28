@@ -1,12 +1,20 @@
 export type AuthProviderType = 'password' | 'google.com';
 
+export type UserRole = 'developer';
+
 export interface UserProfile {
   uid: string;
   displayName: string;
   email: string;
   currency: 'IDR';
   authProvider: AuthProviderType;
+  role?: UserRole | null;
+  birthDate?: string | null;
   createdAt: Date;
+}
+
+export interface SeasonalHolidayConfig {
+  idulfitriByYear?: Record<string, string[]>;
 }
 
 export type WalletType = 'bank' | 'ewallet' | 'cash';

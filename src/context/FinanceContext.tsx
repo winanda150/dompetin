@@ -112,7 +112,7 @@ function makeOfflineTempId(prefix: string): string {
 }
 
 export function FinanceProvider({ children }: { children: ReactNode }) {
-  const { user, syncDisplayNameLocally } = useAuth();
+  const { user, syncDisplayNameLocally, syncProfileLocally } = useAuth();
   const [currentMonthKey, setCurrentMonthKey] = useState<string>(() =>
     toLocalMonthKey(new Date())
   );
@@ -182,11 +182,16 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
   const syncDisplayNameRef = useRef(syncDisplayNameLocally);
   syncDisplayNameRef.current = syncDisplayNameLocally;
+  const syncProfileRef = useRef(syncProfileLocally);
+  syncProfileRef.current = syncProfileLocally;
 
   const syncOfflineQueueNow = useCallback(async (uid: string) => {
     const count = await flushOfflineQueue(uid, {
       onDisplayNameSynced: (cleanName) => {
         syncDisplayNameRef.current?.(cleanName);
+      },
+      onProfileSynced: (saved) => {
+        syncProfileRef.current?.(saved);
       },
     });
     const remaining = await listPendingOfflineOps(uid);
