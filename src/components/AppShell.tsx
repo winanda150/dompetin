@@ -220,6 +220,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               initials={getUserInitials(user?.displayName || user?.email)}
               theme={avatarTheme}
               size="sm"
+              photoUrl={user?.photoURL}
               activeInSidebar={activePage === 'akun'}
             />
             <span className="min-w-0 flex-1">

@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider, useApplyDocumentTheme } from './context/ThemeContext';
 import MasukDaftarPage from './pages/MasukDaftar';
 
 const AuthenticatedWorkspace = lazy(
@@ -8,6 +9,7 @@ const AuthenticatedWorkspace = lazy(
 
 function AuthGate() {
   const { user, loading } = useAuth();
+  useApplyDocumentTheme(Boolean(user) && !loading);
 
   if (loading) {
     return null;
@@ -35,8 +37,10 @@ export default function App() {
   }, []);
 
   return (
-    <AuthProvider>
-      <AuthGate />
-    </AuthProvider>
+    <ThemeProvider>
+      <AuthProvider>
+        <AuthGate />
+      </AuthProvider>
+    </ThemeProvider>
   );
 }

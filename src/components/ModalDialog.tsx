@@ -6,6 +6,7 @@ interface ModalDialogProps {
   onClose: () => void;
   title: string;
   subtitle?: string;
+  headerIcon?: ReactNode;
   children: ReactNode;
   maxWidthClass?: string;
 }
@@ -19,6 +20,7 @@ export function ModalDialog({
   onClose,
   title,
   subtitle,
+  headerIcon,
   children,
   maxWidthClass = 'max-w-lg',
 }: ModalDialogProps) {
@@ -84,15 +86,18 @@ export function ModalDialog({
     >
       <div className="flex max-h-[88dvh] flex-col">
         <div className="flex items-start justify-between gap-gutter-md border-b border-outline-variant/35 px-5 py-4 sm:px-6">
-          <div className="min-w-0">
-            <h2 id={titleId} className="font-display text-headline-md text-on-surface">
-              {title}
-            </h2>
-            {subtitle ? (
-              <p className="mt-0.5 text-body-md text-on-surface-variant">
-                {subtitle}
-              </p>
-            ) : null}
+          <div className="flex min-w-0 items-center gap-3">
+            {headerIcon ? <div className="shrink-0">{headerIcon}</div> : null}
+            <div className="min-w-0">
+              <h2 id={titleId} className="font-display text-headline-md text-on-surface">
+                {title}
+              </h2>
+              {subtitle ? (
+                <p className="mt-0.5 text-body-md text-on-surface-variant">
+                  {subtitle}
+                </p>
+              ) : null}
+            </div>
           </div>
           <button
             type="button"

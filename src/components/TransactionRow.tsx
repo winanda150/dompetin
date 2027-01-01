@@ -39,7 +39,7 @@ export function TransactionRow({
 
   const walletDescriptor =
     transaction.type === 'transfer'
-      ? `${sourceWallet?.name || 'Dompet asal'} ke ${targetWallet?.name || 'Dompet tujuan'}`
+      ? `${sourceWallet?.name || 'Dompet asal'} → ${targetWallet?.name || 'Dompet tujuan'}`
       : sourceWallet?.name || 'Dompet';
 
   const amountDisplay = hideAmount
@@ -62,7 +62,7 @@ export function TransactionRow({
       ? 'Masuk'
       : transaction.type === 'expense'
         ? 'Keluar'
-        : 'Transfer';
+        : 'Pindah Saldo';
 
   const relativeDateLabel = formatRelativeDateHeading(transaction.occurredAt);
   const isTodayTx =
@@ -74,6 +74,7 @@ export function TransactionRow({
   const timeHHMM = formatTimeHHMM(transaction.occurredAt);
 
   if (variant === 'history') {
+    const isTransfer = transaction.type === 'transfer';
     const historyContent = (
       <>
         <div className="flex min-w-0 items-center gap-3 sm:gap-4 lg:col-span-5">
@@ -81,17 +82,24 @@ export function TransactionRow({
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
               transaction.type === 'income'
                 ? 'bg-surface-variant text-primary'
-                : transaction.type === 'transfer'
-                  ? 'bg-surface-variant/70 text-on-surface-variant'
+                : isTransfer
+                  ? 'bg-surface-container-low text-primary'
                   : 'bg-surface-container-low text-on-surface-variant'
             }`}
           >
             <Icon name={iconName} size={20} />
           </div>
           <div className="min-w-0">
-            <p className="truncate text-label-lg text-on-surface">
-              {titleText}
-            </p>
+            <div className="flex items-center gap-2">
+              <p className="truncate text-label-lg text-on-surface">
+                {titleText}
+              </p>
+              {isTransfer ? (
+                <span className="hidden shrink-0 items-center rounded bg-surface-container-low px-2 py-0.5 text-label-sm text-on-surface-variant sm:inline-flex">
+                  Pindah Saldo
+                </span>
+              ) : null}
+            </div>
             <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-label-sm text-on-surface-variant lg:hidden">
               <span className="truncate">{walletDescriptor}</span>
               <span aria-hidden="true">•</span>
@@ -100,19 +108,34 @@ export function TransactionRow({
           </div>
         </div>
 
-        <span className="hidden truncate text-label-sm text-on-surface-variant lg:col-span-3 lg:block">
-          {transaction.category}
-        </span>
-
-        <span className="hidden truncate text-label-sm text-on-surface-variant lg:col-span-2 lg:block">
-          {walletDescriptor} • <span className="tabular-nums">{timeHHMM}</span>
+        <span
+          className={`hidden truncate text-label-sm text-on-surface-variant lg:block ${
+            isTransfer ? 'lg:col-span-2' : 'lg:col-span-3'
+          }`}
+        >
+          {isTransfer ? 'Transfer' : transaction.category}
         </span>
 
         <span
-          className={`ml-3 shrink-0 text-right font-mono text-mono-md tabular-nums lg:col-span-2 lg:ml-0 ${amountColorClass}`}
+          className={`hidden truncate text-label-sm text-on-surface-variant lg:block ${
+            isTransfer ? 'lg:col-span-3' : 'lg:col-span-2'
+          }`}
         >
-          {amountDisplay}
+          {walletDescriptor} • <span className="tabular-nums">{timeHHMM}</span>
         </span>
+
+        <div className="ml-3 flex shrink-0 flex-col items-end lg:col-span-2 lg:ml-0">
+          <span
+            className={`text-right font-mono text-mono-md tabular-nums ${amountColorClass}`}
+          >
+            {amountDisplay}
+          </span>
+          {isTransfer ? (
+            <span className="text-[10px] leading-tight text-on-surface-variant sm:hidden">
+              Pindah Saldo
+            </span>
+          ) : null}
+        </div>
       </>
     );
 
@@ -121,7 +144,7 @@ export function TransactionRow({
         <button
           type="button"
           onClick={() => onSelect(transaction)}
-          className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors duration-state ease-state hover:bg-surface-container-low/80 sm:-mx-3 sm:w-[calc(100%+1.5rem)] sm:rounded-lg sm:px-3 sm:py-3 lg:grid lg:grid-cols-12 lg:gap-4"
+          className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors duration-state ease-state hover:bg-surface-container-low/80 sm:-mx-3 sm:w-[calc(100%+1.5rem)] sm:px-3 sm:py-3 lg:grid lg:grid-cols-12 lg:gap-4"
         >
           {historyContent}
         </button>
@@ -143,7 +166,7 @@ export function TransactionRow({
             transaction.type === 'income'
               ? 'bg-surface-variant text-primary'
               : transaction.type === 'transfer'
-                ? 'bg-surface-variant/70 text-on-surface-variant'
+                ? 'bg-surface-container-low text-primary'
                 : 'bg-surface-container-low text-on-surface-variant'
           }`}
         >
@@ -189,7 +212,7 @@ export function TransactionRow({
       <button
         type="button"
         onClick={() => onSelect(transaction)}
-        className="flex w-full items-center justify-between rounded-lg px-3 py-3 text-left transition-colors duration-state ease-state hover:bg-surface-container-low"
+        className="flex w-full items-center justify-between px-4 py-3.5 text-left transition-colors duration-state ease-state hover:bg-surface-container-low/80 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:-mx-3 sm:w-[calc(100%+1.5rem)] sm:px-3 sm:py-2.5 lg:py-3.5"
       >
         {content}
       </button>
@@ -197,7 +220,7 @@ export function TransactionRow({
   }
 
   return (
-    <div className="flex items-center justify-between py-3 sm:py-2.5 lg:py-3.5">
+    <div className="flex items-center justify-between px-4 py-3.5 sm:px-0 sm:py-2.5 lg:py-3.5">
       {content}
     </div>
   );

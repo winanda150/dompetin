@@ -8,6 +8,7 @@ export interface UserProfile {
   email: string;
   currency: 'IDR';
   authProvider: AuthProviderType;
+  photoURL?: string | null;
   role?: UserRole | null;
   birthDate?: string | null;
   createdAt: Date;

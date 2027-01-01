@@ -7,6 +7,10 @@ import {
 import { DompetinLogoIcon } from '../../components/DompetinLogo';
 import { Icon } from '../../components/Icon';
 import { ModalDialog } from '../../components/ModalDialog';
+import {
+  PeriodPickerModal,
+  PeriodTriggerButton,
+} from '../../components/PeriodPickerModal';
 import { PrintableRecapReport } from '../../components/PrintableRecapReport';
 import { SelectInput } from '../../components/SelectInput';
 import { TransactionRow } from '../../components/TransactionRow';
@@ -36,9 +40,11 @@ import {
   type Transaction,
 } from '../../types/finance';
 import {
-  formatMonthKeyLabel,
-  getRecentMonthOptions,
+  formatPeriodLabel,
+  getMonthKeysInRange,
   groupTransactionsByDate,
+  isTransactionInPeriod,
+  type PeriodFilter,
 } from '../../utils/dateGrouping';
 import { exportTransactionsToXlsx } from '../../utils/exportRecap';
 import {
@@ -50,7 +56,7 @@ import {
   validatePositiveNominal,
 } from '../../utils/formatCurrency';
 
-type FilterChipType = 'all' | 'expense' | 'income';
+type FilterChipType = 'all' | 'expense' | 'income' | 'transfer';
 type ExportFormat = 'pdf' | 'xlsx';
 
 export default function RiwayatTransaksiPage() {
@@ -67,11 +73,30 @@ export default function RiwayatTransaksiPage() {
   const { pageParams, navigateTo } = useAppNavigation();
   const initialWalletFilter = pageParams.walletId || 'all';
 
-  const periodOptions = useMemo(() => getRecentMonthOptions(new Date(), 6), []);
-  const [selectedMonth, setSelectedMonth] = useState<string>(currentMonthKey);
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilter>({
+    kind: 'month',
+    monthKey: currentMonthKey,
+  });
+  const [periodModalOpen, setPeriodModalOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [typeFilter, setTypeFilter] = useState<FilterChipType>('all');
   const [walletFilter, setWalletFilter] = useState<string>(initialWalletFilter);
+
+  const activeMonthKeys = useMemo(() => {
+    if (periodFilter.kind === 'month') {
+      return [periodFilter.monthKey];
+    }
+    const keys = getMonthKeysInRange(
+      periodFilter.startDate,
+      periodFilter.endDate
+    );
+    return keys.length > 0 ? keys : [currentMonthKey];
+  }, [periodFilter, currentMonthKey]);
+
+  const primaryMonthKey =
+    periodFilter.kind === 'month'
+      ? periodFilter.monthKey
+      : activeMonthKeys[activeMonthKeys.length - 1] || currentMonthKey;
 
   const [firstPageItems, setFirstPageItems] = useState<Transaction[]>([]);
   const [extraItems, setExtraItems] = useState<Transaction[]>([]);
@@ -84,7 +109,7 @@ export default function RiwayatTransaksiPage() {
   const hasLoadedExtraRef = useRef<boolean>(false);
 
   const [rawMonthBudget, setRawMonthBudget] = useState<Budget>(() =>
-    createEmptyBudget(selectedMonth)
+    createEmptyBudget(primaryMonthKey)
   );
   const [monthTransactions, setMonthTransactions] = useState<Transaction[]>([]);
   const [monthBudgetStatus, setMonthBudgetStatus] = useState<{
@@ -105,63 +130,91 @@ export default function RiwayatTransaksiPage() {
     hasLoadedExtraRef.current = false;
     setMonthBudgetStatus({ docReady: false, txReady: false });
 
-    const unsubList = subscribeFirstTransactionsPage(
-      user.uid,
-      selectedMonth,
-      (res) => {
-        setFirstPageItems(res.items);
-        if (!hasLoadedExtraRef.current) {
-          setHasMore(res.hasMore);
-          setCursor(res.cursor);
-        }
-        setLoadingList(false);
-      },
-      (err) => {
-        setListError(err.message);
-        setLoadingList(false);
-      }
-    );
+    const isMonthMode = periodFilter.kind === 'month';
+    const monthKeyForSingle = isMonthMode
+      ? periodFilter.monthKey
+      : primaryMonthKey;
+
+    const unsubList = isMonthMode
+      ? subscribeFirstTransactionsPage(
+          user.uid,
+          monthKeyForSingle,
+          (res) => {
+            setFirstPageItems(res.items);
+            if (!hasLoadedExtraRef.current) {
+              setHasMore(res.hasMore);
+              setCursor(res.cursor);
+            }
+            setLoadingList(false);
+          },
+          (err) => {
+            setListError(err.message);
+            setLoadingList(false);
+          }
+        )
+      : () => {};
+
+    if (!isMonthMode) {
+      setHasMore(false);
+      setCursor(null);
+    }
 
     const unsubMonthTx = subscribeTransactionsForMonths(
       user.uid,
-      [selectedMonth],
+      activeMonthKeys,
       (items) => {
         setMonthTransactions(items);
         setMonthBudgetStatus((prev) =>
           prev.txReady ? prev : { ...prev, txReady: true }
         );
+        if (!isMonthMode) {
+          setFirstPageItems(items);
+          setLoadingList(false);
+        }
       },
-      () => {}
+      (err) => {
+        if (!isMonthMode) {
+          setListError(err.message);
+          setLoadingList(false);
+        }
+      }
     );
 
-    const unsubBudget = subscribeMonthlyBudget(
-      user.uid,
-      selectedMonth,
-      (budget) => {
-        setRawMonthBudget(budget);
-        setMonthBudgetStatus((prev) =>
-          prev.docReady ? prev : { ...prev, docReady: true }
-        );
-      },
-      () => {}
-    );
+    const unsubBudget = isMonthMode
+      ? subscribeMonthlyBudget(
+          user.uid,
+          monthKeyForSingle,
+          (budget) => {
+            setRawMonthBudget(budget);
+            setMonthBudgetStatus((prev) =>
+              prev.docReady ? prev : { ...prev, docReady: true }
+            );
+          },
+          () => {}
+        )
+      : () => {};
 
     return () => {
       unsubList();
       unsubMonthTx();
       unsubBudget();
     };
-  }, [user, selectedMonth, reloadTick]);
+  }, [user, periodFilter, activeMonthKeys, primaryMonthKey, reloadTick]);
 
-  const effectiveMonthTransactions = useMemo(
+  const effectivePeriodTransactions = useMemo(
     () =>
-      mergeTransactionsWithPending(monthTransactions, pendingOps, [
-        selectedMonth,
-      ]),
-    [monthTransactions, pendingOps, selectedMonth]
+      mergeTransactionsWithPending(
+        monthTransactions,
+        pendingOps,
+        activeMonthKeys
+      ).filter((tx) => isTransactionInPeriod(tx, periodFilter)),
+    [monthTransactions, pendingOps, activeMonthKeys, periodFilter]
   );
 
   const monthBudgetWithLimits = useMemo(() => {
+    if (periodFilter.kind !== 'month') {
+      return createEmptyBudget(primaryMonthKey);
+    }
     const { budgetLimitOverrides } = applyPendingOpsOverlay(
       [],
       [],
@@ -170,21 +223,26 @@ export default function RiwayatTransaksiPage() {
     );
     return applyBudgetLimitOverride(
       rawMonthBudget,
-      budgetLimitOverrides[selectedMonth]
+      budgetLimitOverrides[periodFilter.monthKey]
     );
-  }, [rawMonthBudget, pendingOps, selectedMonth]);
+  }, [rawMonthBudget, pendingOps, periodFilter, primaryMonthKey]);
 
   const monthBudget = useMemo(
     () =>
       reconcileBudgetWithTransactions(
         monthBudgetWithLimits,
-        effectiveMonthTransactions
+        effectivePeriodTransactions
       ),
-    [monthBudgetWithLimits, effectiveMonthTransactions]
+    [monthBudgetWithLimits, effectivePeriodTransactions]
   );
 
   useEffect(() => {
-    if (!user || !monthBudgetStatus.docReady || !monthBudgetStatus.txReady) {
+    if (
+      periodFilter.kind !== 'month' ||
+      !user ||
+      !monthBudgetStatus.docReady ||
+      !monthBudgetStatus.txReady
+    ) {
       return;
     }
     if (isOffline || pendingOps.length > 0) {
@@ -197,6 +255,7 @@ export default function RiwayatTransaksiPage() {
       syncedMonthFingerprintsRef.current
     );
   }, [
+    periodFilter.kind,
     user,
     isOffline,
     pendingOps.length,
@@ -206,12 +265,19 @@ export default function RiwayatTransaksiPage() {
   ]);
 
   const handleLoadMore = async () => {
-    if (!user || cursor === null || loadingMore) return;
+    if (
+      periodFilter.kind !== 'month' ||
+      !user ||
+      cursor === null ||
+      loadingMore
+    ) {
+      return;
+    }
     setLoadingMore(true);
     try {
       const next = await fetchNextTransactionsPage(
         user.uid,
-        selectedMonth,
+        periodFilter.monthKey,
         cursor
       );
       hasLoadedExtraRef.current = true;
@@ -241,15 +307,31 @@ export default function RiwayatTransaksiPage() {
     [wallets]
   );
 
+  const hasActiveLocalFilter =
+    typeFilter !== 'all' ||
+    walletFilter !== 'all' ||
+    searchQuery.trim() !== '';
+
   const combinedTransactions = useMemo(() => {
+    if (periodFilter.kind === 'range' || hasActiveLocalFilter) {
+      return effectivePeriodTransactions;
+    }
     const firstIds = new Set(firstPageItems.map((i) => i.id));
     const uniqueExtra = extraItems.filter((item) => !firstIds.has(item.id));
     return mergeTransactionsWithPending(
       [...firstPageItems, ...uniqueExtra],
       pendingOps,
-      [selectedMonth]
+      activeMonthKeys
     );
-  }, [firstPageItems, extraItems, pendingOps, selectedMonth]);
+  }, [
+    periodFilter.kind,
+    hasActiveLocalFilter,
+    effectivePeriodTransactions,
+    firstPageItems,
+    extraItems,
+    pendingOps,
+    activeMonthKeys,
+  ]);
 
   const handleUpdateTransaction = async (
     txId: string,
@@ -290,6 +372,7 @@ export default function RiwayatTransaksiPage() {
     return combinedTransactions.filter((tx) => {
       if (typeFilter === 'expense' && tx.type !== 'expense') return false;
       if (typeFilter === 'income' && tx.type !== 'income') return false;
+      if (typeFilter === 'transfer' && tx.type !== 'transfer') return false;
       if (
         walletFilter !== 'all' &&
         tx.walletId !== walletFilter &&
@@ -326,9 +409,14 @@ export default function RiwayatTransaksiPage() {
   );
 
   const monthLabelLong = useMemo(
-    () => formatMonthKeyLabel(selectedMonth, 'long'),
-    [selectedMonth]
+    () => formatPeriodLabel(periodFilter, { includeSameYear: true }),
+    [periodFilter]
   );
+
+  const periodContextText =
+    periodFilter.kind === 'month'
+      ? `bulan ${monthLabelLong}`
+      : `periode ${monthLabelLong}`;
 
   const ownerLabel = user?.displayName || user?.email || 'Pengguna Dompetin';
 
@@ -336,6 +424,7 @@ export default function RiwayatTransaksiPage() {
     const parts: string[] = [];
     if (typeFilter === 'expense') parts.push('Pengeluaran');
     else if (typeFilter === 'income') parts.push('Pemasukan');
+    else if (typeFilter === 'transfer') parts.push('Transfer');
     if (walletFilter !== 'all') {
       parts.push(walletsMap.get(walletFilter)?.name || 'Dompet terpilih');
     }
@@ -354,7 +443,7 @@ export default function RiwayatTransaksiPage() {
           wallets,
           walletsMap,
           budget: monthBudget,
-          monthKey: selectedMonth,
+          monthKey: primaryMonthKey,
           monthLabel: monthLabelLong,
           ownerLabel,
           activeFilterLabel,
@@ -409,8 +498,8 @@ export default function RiwayatTransaksiPage() {
             Riwayat Transaksi
           </h1>
           <p className="text-body-md text-on-surface-variant">
-            Telusuri seluruh catatan pemasukan dan pengeluaran bulan{' '}
-            {monthLabelLong}.
+            Telusuri seluruh catatan pemasukan, pengeluaran, dan transfer pada{' '}
+            {periodContextText}.
           </p>
         </div>
 
@@ -469,34 +558,23 @@ export default function RiwayatTransaksiPage() {
             />
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
-            <label htmlFor="tx-month-select" className="sr-only">
-              Pilih bulan transaksi
-            </label>
-            <select
-              id="tx-month-select"
-              aria-label="Pilih bulan transaksi"
-              value={selectedMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-              className="min-h-[36px] appearance-none rounded-full border border-outline-variant/50 bg-surface-container-lowest px-4 py-1.5 text-label-sm text-on-surface focus:border-primary focus:outline-none sm:bg-surface-container-low"
-            >
-              {periodOptions.map((opt) => (
-                <option key={opt.monthKey} value={opt.monthKey}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5 sm:shrink-0 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0">
+            <PeriodTriggerButton
+              period={periodFilter}
+              onClick={() => setPeriodModalOpen(true)}
+            />
 
             <div
               role="group"
               aria-label="Filter jenis transaksi"
-              className="flex items-center gap-1.5"
+              className="flex shrink-0 items-center gap-1.5 sm:flex-wrap"
             >
               {(
                 [
                   { id: 'all', label: 'Semua' },
                   { id: 'expense', label: 'Pengeluaran' },
                   { id: 'income', label: 'Pemasukan' },
+                  { id: 'transfer', label: 'Transfer' },
                 ] as const
               ).map((chip) => {
                 const active = typeFilter === chip.id;
@@ -651,7 +729,7 @@ export default function RiwayatTransaksiPage() {
             </section>
           ))}
 
-          {hasMore ? (
+          {periodFilter.kind === 'month' && !hasActiveLocalFilter && hasMore ? (
             <div className="no-print flex flex-col items-center gap-1.5 pt-1">
               <button
                 type="button"
@@ -685,6 +763,13 @@ export default function RiwayatTransaksiPage() {
         transactionCount={filteredTransactions.length}
         onClose={() => setExportOpen(false)}
         onConfirm={(fmt) => void handleExportConfirm(fmt)}
+      />
+
+      <PeriodPickerModal
+        open={periodModalOpen}
+        period={periodFilter}
+        onClose={() => setPeriodModalOpen(false)}
+        onApply={(next) => setPeriodFilter(next)}
       />
       </div>
 
@@ -904,6 +989,13 @@ function TransactionDetailModal({
             </p>
             <p className="mt-1 font-mono text-headline-md tabular-nums text-on-surface">
               {formatRupiah(transaction.amount)}
+            </p>
+            <p className="mt-1.5 text-label-sm text-primary">
+              {(wallets.find((w) => w.id === transaction.walletId)?.name ||
+                'Dompet asal') +
+                ' → ' +
+                (wallets.find((w) => w.id === transaction.targetWalletId)
+                  ?.name || 'Dompet tujuan')}
             </p>
             {transaction.note ? (
               <p className="mt-2 text-body-md text-on-surface-variant">

@@ -281,7 +281,7 @@ export default function BerandaPage() {
         className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-12 lg:gap-4 xl:gap-6"
       >
         {/* Kartu Hero Total Saldo Bersih */}
-        <div className="flex flex-col justify-between gap-4 rounded-xl bg-primary p-6 text-primary-on shadow-ambient sm:col-span-7 lg:col-span-5 lg:p-5 xl:col-span-6 xl:p-6">
+        <div className="hero-emerald-card flex flex-col justify-between gap-4 rounded-xl bg-primary p-6 text-primary-on shadow-ambient sm:col-span-7 lg:col-span-5 lg:p-5 xl:col-span-6 xl:p-6">
           <div className="flex items-center justify-between gap-2">
             <span className="text-label-sm text-primary-on-container">
               Total Saldo Bersih
@@ -329,7 +329,7 @@ export default function BerandaPage() {
           <button
             type="button"
             onClick={() => navigateTo('catat')}
-            className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-surface-container-lowest px-6 py-3 text-label-lg text-primary transition-colors duration-state ease-state hover:bg-surface-container-low active:scale-[0.98] sm:hidden"
+            className="hero-cta-btn inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-md bg-surface-container-lowest px-6 py-3 text-label-lg text-primary transition-colors duration-state ease-state hover:bg-surface-container-low active:scale-[0.98] sm:hidden"
           >
             <Icon name="add_circle" size={20} />
             <span>Catat transaksi</span>
@@ -445,8 +445,8 @@ export default function BerandaPage() {
               <button
                 key={wallet.id}
                 type="button"
-                onClick={() => navigateTo('dompet', { walletId: wallet.id })}
-                className="flex h-full flex-col justify-between gap-2.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4 text-left shadow-ambient transition-colors duration-state ease-state hover:border-primary/50 lg:gap-4"
+                onClick={() => navigateTo('dompet')}
+                className="flex h-full flex-col justify-between gap-2.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4 text-left shadow-ambient transition-colors duration-state ease-state hover:border-primary/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary lg:gap-4"
               >
                 <div className="flex items-center justify-between gap-1.5">
                   <span className="flex h-8 w-8 items-center justify-center rounded-md bg-surface-container-low text-primary lg:h-9 lg:w-9">
@@ -580,7 +580,7 @@ export default function BerandaPage() {
               </p>
             </div>
           ) : (
-            <div className="rounded-xl border border-outline-variant/40 bg-surface-container-lowest px-4 shadow-ambient sm:rounded-none sm:border-0 sm:bg-transparent sm:px-0 sm:shadow-none">
+            <div className="overflow-hidden rounded-xl border border-outline-variant/40 bg-surface-container-lowest shadow-ambient sm:overflow-visible sm:rounded-none sm:border-0 sm:bg-transparent sm:shadow-none">
               <div className="divide-y divide-outline-variant/30">
                 {filteredRecentTransactions.map((tx) => (
                   <TransactionRow
@@ -590,6 +590,7 @@ export default function BerandaPage() {
                     compact
                     hideAmount={hideBalances}
                     hideIconOnTablet
+                    onSelect={() => navigateTo('transaksi')}
                   />
                 ))}
               </div>

@@ -200,7 +200,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return nextProfile;
     };
 
-    const attachProfileListener = (uid: string) => {
+    const attachProfileListener = (uid: string, fallbackPhotoUrl: string | null) => {
       unsubscribeProfileDoc?.();
       unsubscribeProfileDoc = null;
       void loadAuthService().then(async (svc) => {
@@ -211,7 +211,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           uid,
           async (docProfile) => {
             if (cancelled) return;
-            const overlaid = await applyPendingProfileOverlay(uid, docProfile);
+            const withPhoto =
+              docProfile.photoURL || !fallbackPhotoUrl
+                ? docProfile
+                : { ...docProfile, photoURL: fallbackPhotoUrl };
+            const overlaid = await applyPendingProfileOverlay(uid, withPhoto);
             if (!cancelled) {
               setUser((prev) => (prev?.uid === uid ? overlaid : prev));
             }
@@ -239,11 +243,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             return;
           }
 
+          const fallbackPhotoUrl =
+            typeof firebaseUser.photoURL === 'string' && firebaseUser.photoURL.trim()
+              ? firebaseUser.photoURL.trim()
+              : null;
+
           syncSavedAuthHintFromStorage();
           // Bila alur login/registrasi eksplisit sedang berjalan, biarkan handler
           // eksplisit menyelesaikan updateProfile & ensureUserInitialized tanpa race.
           if (svc.isExplicitAuthFlowInProgress()) {
-            attachProfileListener(firebaseUser.uid);
+            attachProfileListener(firebaseUser.uid, fallbackPhotoUrl);
             return;
           }
 
@@ -266,9 +275,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 firebaseUser.providerData[0]?.providerId === 'google.com'
                   ? 'google.com'
                   : 'password',
+              photoURL: fallbackPhotoUrl,
               role: null,
               birthDate: null,
               createdAt: new Date(),
+            };
+          }
+
+          if (!resolvedProfile.photoURL && fallbackPhotoUrl) {
+            resolvedProfile = {
+              ...resolvedProfile,
+              photoURL: fallbackPhotoUrl,
             };
           }
 
@@ -280,7 +297,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!cancelled) {
             setUser(resolvedProfile);
             setLoading(false);
-            attachProfileListener(firebaseUser.uid);
+            attachProfileListener(firebaseUser.uid, fallbackPhotoUrl);
           }
         });
       });

@@ -110,7 +110,7 @@ function formatPeriodLineLabel(
   activeFilterLabel: string
 ): string {
   let rangePart = '';
-  if (sortedNewestFirst.length > 0) {
+  if (!monthLabel.includes('–') && sortedNewestFirst.length > 0) {
     const newest = sortedNewestFirst[0].occurredAt;
     const oldest = sortedNewestFirst[sortedNewestFirst.length - 1].occurredAt;
     if (toLocalDateKey(oldest) === toLocalDateKey(newest)) {
@@ -238,7 +238,9 @@ function buildTransactionsSheet(
     activeFilterLabel,
   } = params;
 
-  const shortMonth = formatMonthKeyLabel(monthKey, 'short');
+  const shortMonth = monthLabel.includes('–')
+    ? 'Periode'
+    : formatMonthKeyLabel(monthKey, 'short');
   const exportTimestamp = formatExportTimestampSlash(new Date());
   const periodLine = formatPeriodLineLabel(
     sortedTransactions,

@@ -628,13 +628,13 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
             occurredAtIso,
           },
         });
-        pushToast('Pindah saldo berhasil dicatat.');
+        pushToast(`${fromWallet.name} → ${toWallet.name} tercatat di Riwayat Transaksi.`);
         return;
       }
 
       try {
         await transferWalletBalance(user.uid, input);
-        pushToast('Pindah saldo berhasil dicatat.');
+        pushToast(`${fromWallet.name} → ${toWallet.name} tercatat di Riwayat Transaksi.`);
       } catch (err) {
         if (isOfflineNetworkError(err)) {
           await queueSilently(user.uid, {
@@ -648,7 +648,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
               occurredAtIso,
             },
           });
-          pushToast('Pindah saldo berhasil dicatat.');
+          pushToast(`${fromWallet.name} → ${toWallet.name} tercatat di Riwayat Transaksi.`);
           return;
         }
         throw err;

@@ -49,6 +49,10 @@ export function normalizeUserProfile(uid: string, data: DocumentData): UserProfi
   const role: UserRole | null =
     data.role === 'developer' ? 'developer' : null;
   const birthDate = normalizeBirthDate(data.birthDate);
+  const photoURL =
+    typeof data.photoURL === 'string' && data.photoURL.trim()
+      ? data.photoURL.trim().slice(0, 512)
+      : null;
 
   return {
     uid,
@@ -59,6 +63,7 @@ export function normalizeUserProfile(uid: string, data: DocumentData): UserProfi
     email: typeof data.email === 'string' ? data.email : '',
     currency: 'IDR',
     authProvider,
+    photoURL,
     role,
     birthDate,
     createdAt: parseDateValue(data.createdAt),

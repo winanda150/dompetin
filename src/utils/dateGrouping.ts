@@ -1,5 +1,11 @@
 import type { Transaction } from '../types/finance';
 
+export type PeriodFilter =
+  | { kind: 'month'; monthKey: string }
+  | { kind: 'range'; startDate: string; endDate: string };
+
+const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
 const SHORT_MONTHS_ID = [
   'Jan',
   'Feb',
@@ -177,4 +183,106 @@ export function groupTransactionsByDate(
   }
 
   return Array.from(groupsMap.values());
+}
+
+function parseDateKeyLocal(dateKey: string): Date | null {
+  const match = DATE_KEY_PATTERN.exec(dateKey.trim());
+  if (!match) return null;
+  const year = Number.parseInt(match[1], 10);
+  const monthIndex = Number.parseInt(match[2], 10) - 1;
+  const day = Number.parseInt(match[3], 10);
+  const parsed = new Date(year, monthIndex, day);
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== monthIndex ||
+    parsed.getDate() !== day
+  ) {
+    return null;
+  }
+  return parsed;
+}
+
+export function getMonthKeysInRange(
+  startDateKey: string,
+  endDateKey: string
+): string[] {
+  const start = parseDateKeyLocal(startDateKey);
+  const end = parseDateKeyLocal(endDateKey);
+  if (!start || !end) return [];
+
+  const [from, to] = start.getTime() <= end.getTime() ? [start, end] : [end, start];
+  const keys: string[] = [];
+  const cursor = new Date(from.getFullYear(), from.getMonth(), 1);
+  const endMonth = new Date(to.getFullYear(), to.getMonth(), 1);
+
+  while (cursor.getTime() <= endMonth.getTime() && keys.length < 36) {
+    keys.push(toLocalMonthKey(cursor));
+    cursor.setMonth(cursor.getMonth() + 1);
+  }
+
+  return keys;
+}
+
+export function getPresetDateRange(
+  preset: '7d' | '30d' | 'cross',
+  referenceDate: Date = new Date()
+): { startDate: string; endDate: string } {
+  const end = new Date(
+    referenceDate.getFullYear(),
+    referenceDate.getMonth(),
+    referenceDate.getDate()
+  );
+  let start: Date;
+  if (preset === '7d') {
+    start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 6);
+  } else if (preset === '30d') {
+    start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - 29);
+  } else {
+    start = new Date(end.getFullYear(), end.getMonth() - 1, 1);
+  }
+  return {
+    startDate: toLocalDateKey(start),
+    endDate: toLocalDateKey(end),
+  };
+}
+
+export function formatShortDateKeyId(
+  dateKey: string,
+  options?: { includeYear?: boolean }
+): string {
+  const parsed = parseDateKeyLocal(dateKey);
+  if (!parsed) return dateKey;
+  const day = parsed.getDate();
+  const month = SHORT_MONTHS_ID[parsed.getMonth()];
+  if (options?.includeYear ?? true) {
+    return `${day} ${month} ${parsed.getFullYear()}`;
+  }
+  return `${day} ${month}`;
+}
+
+export function formatPeriodLabel(
+  period: PeriodFilter,
+  options?: { includeSameYear?: boolean }
+): string {
+  if (period.kind === 'month') {
+    return formatMonthKeyLabel(period.monthKey, 'long');
+  }
+  if (period.startDate === period.endDate) {
+    return formatShortDateKeyId(period.startDate, { includeYear: true });
+  }
+  const sameYear =
+    period.startDate.slice(0, 4) === period.endDate.slice(0, 4);
+  const includeYears = (options?.includeSameYear ?? false) || !sameYear;
+  return `${formatShortDateKeyId(period.startDate, { includeYear: includeYears })} – ${formatShortDateKeyId(period.endDate, { includeYear: includeYears })}`;
+}
+
+export function isTransactionInPeriod(
+  tx: Transaction,
+  period: PeriodFilter
+): boolean {
+  if (period.kind === 'month') {
+    return tx.monthKey === period.monthKey;
+  }
+  const txDay = toLocalDateKey(tx.occurredAt);
+  return txDay >= period.startDate && txDay <= period.endDate;
 }

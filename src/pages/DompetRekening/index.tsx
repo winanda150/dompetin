@@ -91,7 +91,7 @@ function getMutationRowView(tx: Transaction, walletId: string) {
 
 export default function DompetRekeningPage() {
   const { user } = useAuth();
-  const { navigateTo, goBack, pageParams } = useAppNavigation();
+  const { navigateTo, goBack } = useAppNavigation();
   const {
     wallets,
     pendingOps,
@@ -103,13 +103,7 @@ export default function DompetRekeningPage() {
   } = useFinance();
 
   const [walletFilter, setWalletFilter] = useState<WalletFilter>('all');
-  const [selectedWalletId, setSelectedWalletId] = useState<string>(
-    () => pageParams.walletId || ''
-  );
-  const [highlightedWalletId, setHighlightedWalletId] = useState<string>(
-    () => pageParams.walletId || ''
-  );
-  const appliedParamWalletIdRef = useRef<string | undefined>(undefined);
+  const [selectedWalletId, setSelectedWalletId] = useState<string>('');
   const [addOpen, setAddOpen] = useState<boolean>(false);
   const [transferOpen, setTransferOpen] = useState<boolean>(false);
   const [mutationWallet, setMutationWallet] = useState<Wallet | null>(null);
@@ -119,42 +113,13 @@ export default function DompetRekeningPage() {
   const [detailError, setDetailError] = useState<string | null>(null);
 
   useEffect(() => {
-    const targetId = pageParams.walletId;
-    if (!targetId) {
-      appliedParamWalletIdRef.current = undefined;
-      setHighlightedWalletId('');
-      return;
-    }
-    if (
-      targetId !== appliedParamWalletIdRef.current &&
-      wallets.some((w) => w.id === targetId)
-    ) {
-      appliedParamWalletIdRef.current = targetId;
-      setWalletFilter('all');
-      setSelectedWalletId(targetId);
-      setHighlightedWalletId(targetId);
-    }
-  }, [pageParams.walletId, wallets]);
-
-  useEffect(() => {
-    if (wallets.length === 0) {
+    if (selectedWalletId && !wallets.some((w) => w.id === selectedWalletId)) {
       setSelectedWalletId('');
-      return;
     }
-    if (
-      pageParams.walletId &&
-      appliedParamWalletIdRef.current !== pageParams.walletId &&
-      wallets.some((w) => w.id === pageParams.walletId)
-    ) {
-      return;
-    }
-    if (!wallets.some((w) => w.id === selectedWalletId)) {
-      setSelectedWalletId(wallets[0].id);
-    }
-  }, [wallets, selectedWalletId, pageParams.walletId]);
+  }, [wallets, selectedWalletId]);
 
   const selectedWallet = useMemo(
-    () => wallets.find((w) => w.id === selectedWalletId) || wallets[0] || null,
+    () => wallets.find((w) => w.id === selectedWalletId) || null,
     [wallets, selectedWalletId]
   );
 
@@ -327,7 +292,7 @@ export default function DompetRekeningPage() {
       {/* Banner Total Gabungan Semua Dompet */}
       <section
         aria-label="Total Gabungan Semua Akun"
-        className="flex flex-col gap-4 rounded-xl bg-primary p-6 text-primary-on shadow-ambient sm:flex-row sm:items-center sm:justify-between sm:gap-6"
+        className="hero-emerald-card flex flex-col gap-4 rounded-xl bg-primary p-6 text-primary-on shadow-ambient sm:flex-row sm:items-center sm:justify-between sm:gap-6"
       >
         <div className="flex flex-col gap-1">
           <div className="flex items-center justify-between gap-2 sm:block">
@@ -360,7 +325,7 @@ export default function DompetRekeningPage() {
             onClick={() => setTransferOpen(true)}
             className={`inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-md px-3 py-2 text-label-sm transition-colors duration-state ease-state ${
               canTransfer
-                ? 'bg-surface-container-lowest text-primary hover:bg-surface-container-low'
+                ? 'hero-cta-btn bg-surface-container-lowest text-primary hover:bg-surface-container-low'
                 : 'cursor-not-allowed bg-surface-container-low text-on-surface-variant'
             }`}
           >
@@ -498,16 +463,11 @@ export default function DompetRekeningPage() {
                   ? Math.round((wallet.balance / totals.positiveBase) * 100)
                   : 0;
               const isPrimaryBadge = idx === 0 || sharePercent >= 50;
-              const isHighlighted = wallet.id === highlightedWalletId;
 
               return (
                 <article
                   key={wallet.id}
-                  className={`flex h-full flex-col justify-between gap-2.5 rounded-xl border p-4 shadow-ambient transition-colors duration-state ease-state sm:gap-4 sm:p-6 ${
-                    isHighlighted
-                      ? 'border-primary bg-surface-variant/30'
-                      : 'border-outline-variant/40 bg-surface-container-lowest'
-                  }`}
+                  className="flex h-full flex-col justify-between gap-2.5 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-4 shadow-ambient transition-colors duration-state ease-state sm:gap-4 sm:p-6"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-3">
@@ -574,8 +534,12 @@ export default function DompetRekeningPage() {
                     key={wallet.id}
                     type="button"
                     aria-pressed={isSelected}
-                    onClick={() => setSelectedWalletId(wallet.id)}
-                    className={`flex items-center justify-between gap-4 rounded-xl border p-6 text-left transition-colors duration-state ease-state ${
+                    onClick={() =>
+                      setSelectedWalletId((prev) =>
+                        prev === wallet.id ? '' : wallet.id
+                      )
+                    }
+                    className={`flex items-center justify-between gap-4 rounded-xl border p-6 text-left transition-colors duration-state ease-state focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
                       isSelected
                         ? 'border-primary bg-surface-variant'
                         : 'border-outline-variant/40 bg-surface-container-lowest hover:border-primary/50'
@@ -706,7 +670,44 @@ export default function DompetRekeningPage() {
                   </button>
                 </div>
               </div>
-            ) : null}
+            ) : (
+              <div className="col-span-6 flex flex-col gap-4 rounded-xl border border-outline-variant/40 bg-surface-container-lowest p-6 shadow-ambient">
+                <div className="flex items-center justify-between gap-2 border-b border-outline-variant/30 pb-4">
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="text-label-sm text-on-surface-variant">
+                      Mutasi Terakhir
+                    </span>
+                    <h2 className="truncate font-display text-headline-md text-on-surface">
+                      Pilih Dompet
+                    </h2>
+                  </div>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface-container-low text-primary">
+                    <Icon name="account_balance_wallet" size={20} />
+                  </span>
+                </div>
+
+                <div className="rounded-lg bg-surface-container-low p-6 text-center">
+                  <p className="font-display text-title-md text-on-surface">
+                    Belum ada dompet yang dipilih
+                  </p>
+                  <p className="mt-1 text-body-md text-on-surface-variant">
+                    Klik salah satu kartu dompet di sebelah kiri untuk melihat
+                    detail saldo dan mutasi terakhirnya.
+                  </p>
+                </div>
+
+                <div className="flex justify-end border-t border-outline-variant/30 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('transaksi')}
+                    className="inline-flex items-center gap-1 text-label-lg text-primary hover:underline"
+                  >
+                    <span>Lihat semua di Riwayat Transaksi</span>
+                    <Icon name="arrow_forward" size={16} />
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
         </>
       )}
@@ -1002,7 +1003,7 @@ function TransferBalanceModal({
       open={open}
       onClose={onClose}
       title="Pindah Saldo"
-      subtitle="Pindahkan dana antar dompet tanpa ubah total saldo"
+      subtitle="Otomatis tercatat di Riwayat Transaksi tanpa ubah total saldo"
       maxWidthClass="max-w-[440px]"
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>

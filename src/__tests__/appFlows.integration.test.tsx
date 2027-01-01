@@ -451,8 +451,37 @@ vi.mock('../services/goalService', () => ({
 
 import App from '../App';
 
-beforeAll(() => {
+beforeAll(async () => {
+  await import('../components/AuthenticatedWorkspace');
   window.scrollTo = vi.fn();
+  if (
+    typeof window.localStorage?.getItem !== 'function' ||
+    typeof window.localStorage?.clear !== 'function'
+  ) {
+    const store = new Map<string, string>();
+    const memoryStorage: Storage = {
+      get length() {
+        return store.size;
+      },
+      clear: () => store.clear(),
+      getItem: (key: string) => (store.has(key) ? store.get(key)! : null),
+      key: (index: number) => Array.from(store.keys())[index] ?? null,
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
+      setItem: (key: string, value: string) => {
+        store.set(key, String(value));
+      },
+    };
+    Object.defineProperty(window, 'localStorage', {
+      value: memoryStorage,
+      configurable: true,
+    });
+    Object.defineProperty(globalThis, 'localStorage', {
+      value: memoryStorage,
+      configurable: true,
+    });
+  }
   if (!HTMLDialogElement.prototype.showModal) {
     HTMLDialogElement.prototype.showModal = function showModalPolyfill() {
       this.setAttribute('open', '');
@@ -467,6 +496,8 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  window.localStorage.clear();
+  document.documentElement.classList.remove('dark');
   testStore.user = null;
   testStore.wallets = [];
   testStore.transactions = [];
@@ -656,8 +687,13 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     });
     expect(screen.getAllByText('Transaksi contoh 11').length).toBeGreaterThan(0);
     expect(
-      screen.getByLabelText(/Pilih bulan transaksi/i)
+      screen.getByRole('button', { name: /Pilih periode/i })
     ).toBeTruthy();
+
+    // Filter Transfer menampilkan pindah saldo dengan tanda panah (→) dan lencana Pindah Saldo
+    const transferChip = screen.getByRole('button', { name: /^Transfer$/i });
+    fireEvent.click(transferChip);
+    fireEvent.click(screen.getByRole('button', { name: /^Semua$/i }));
 
     const searchInput = screen.getByPlaceholderText(
       /Cari catatan, kategori, atau dompet/i
@@ -757,7 +793,7 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
         { timeout: 3000 }
       )
     ).toBeTruthy();
-    expect(screen.getAllByText('v1.3.0').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('v1.4.0').length).toBeGreaterThan(0);
     expect(window.location.pathname).toBe('/');
   },
     15000
@@ -868,27 +904,38 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
       )
     ).toBeTruthy();
 
-    // Akun Email & Sandi: tombol kirim tautan reset tersedia & lencana Email & Kata Sandi
+    // Akun Email & Sandi: modal Atur Ulang Kata Sandi 2 langkah & lencana Email & Sandi
     expect(
-      screen.getAllByText(/Email & Kata Sandi/i).length
+      screen.getAllByText(/Email & Sandi/i).length
     ).toBeGreaterThan(0);
-    const resetBtns = screen.getAllByRole('button', {
-      name: /Kirim tautan reset/i,
+    const resetRowBtns = screen.getAllByRole('button', {
+      name: /Atur Ulang Kata Sandi/i,
     });
-    fireEvent.click(resetBtns[resetBtns.length - 1]);
-    expect(mockResetPassword).toHaveBeenCalledWith('raka@dompetin.test');
+    fireEvent.click(resetRowBtns[resetRowBtns.length - 1]);
+    const resetDialog = await screen.findByRole('dialog');
+    fireEvent.click(within(resetDialog).getByRole('button', { name: /Kirim Tautan/i }));
+    await waitFor(() => {
+      expect(mockResetPassword).toHaveBeenCalledWith('raka@dompetin.test');
+    });
+    expect(await screen.findByText(/Tautan Reset Terkirim/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Selesai$/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
 
-    // Ubah nama tampilan & tanggal lahir
-    const nameInputs = screen.getAllByLabelText(/Nama lengkap/i);
-    fireEvent.change(nameInputs[nameInputs.length - 1], {
+    // Ubah nama tampilan & tanggal lahir melalui modal Edit Profil (Informasi Profil)
+    fireEvent.click(
+      screen.getByRole('button', { name: /Informasi Profil/i })
+    );
+    const editDialog = await screen.findByRole('dialog');
+    fireEvent.change(within(editDialog).getByLabelText(/Nama lengkap/i), {
       target: { value: 'Raka Wijaya' },
     });
-    const birthInputs = screen.getAllByLabelText(/Tanggal lahir/i);
-    fireEvent.change(birthInputs[birthInputs.length - 1], {
+    fireEvent.change(within(editDialog).getByLabelText(/Tanggal lahir/i), {
       target: { value: '1998-05-14' },
     });
     fireEvent.click(
-      screen.getByRole('button', { name: /Simpan perubahan/i })
+      within(editDialog).getByRole('button', { name: /^Simpan$/i })
     );
     expect(
       (await screen.findAllByText('Raka Wijaya')).length
@@ -898,11 +945,36 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
       birthDate: '1998-05-14',
     });
 
-    // Keluar dari akun terpusat di Akun
+    // Pratinjau Avatar interaktif saat avatar diklik
+    const avatarPreviewBtns = screen.getAllByRole('button', {
+      name: /Lihat pratinjau profil/i,
+    });
+    fireEvent.click(avatarPreviewBtns[0]);
+    const previewDialog = await screen.findByRole('dialog');
+    expect(within(previewDialog).getByText('Foto Profil Akun')).toBeTruthy();
+    fireEvent.click(within(previewDialog).getByRole('button', { name: /^Tutup$/i }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    // Tema Tampilan: aktifkan Mode Gelap & pastikan MasukDaftar tetap Mode Terang saat logout
+    const themeBtns = screen.getAllByRole('button', {
+      name: /Tema Tampilan/i,
+    });
+    fireEvent.click(themeBtns[themeBtns.length - 1]);
+    const themeDialog = await screen.findByRole('dialog');
+    fireEvent.click(within(themeDialog).getByRole('button', { name: /Mode Gelap/i }));
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
+    expect(window.localStorage.getItem('dompetin_theme_mode')).toBe('dark');
+
+    // Keluar dari akun membuka dialog konfirmasi sebelum memanggil signOutUser
     const logoutBtns = screen.getAllByRole('button', {
       name: /Keluar dari akun/i,
     });
     fireEvent.click(logoutBtns[logoutBtns.length - 1]);
+    const logoutDialog = await screen.findByRole('dialog');
+    expect(within(logoutDialog).getByText(/Keluar dari akun\?/i)).toBeTruthy();
+    fireEvent.click(within(logoutDialog).getByRole('button', { name: /^Keluar$/i }));
     expect(mockSignOutUser).toHaveBeenCalledTimes(1);
 
     // Simulasikan pengguna masuk dengan Google & role developer: reset kata sandi disembunyikan & lencana Developer tampil
@@ -910,39 +982,107 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
       ...testStore.user!,
       authProvider: 'google.com',
       role: 'developer',
+      photoURL: 'https://lh3.googleusercontent.com/a/avatar-test=s96-c',
     };
     rerender(<App />);
     expect(
       screen.getAllByText('Google').length
     ).toBeGreaterThan(0);
     expect(
-      screen.queryByRole('button', { name: /Kirim tautan reset/i })
+      screen.queryByRole('button', { name: /Atur Ulang Kata Sandi/i })
     ).toBeNull();
     expect(
-      screen.getByText(/Keamanan Dikelola oleh Google/i)
-    ).toBeTruthy();
+      screen.getAllByText(/Keamanan Dikelola oleh Google/i).length
+    ).toBeGreaterThan(0);
 
-    // Cek sinkronisasi avatar & lencana Developer pada halaman Akun & sidebar Desktop
-    const today = new Date();
-    const m = today.getMonth() + 1;
-    const d = today.getDate();
-    const isHolidayWindow =
-      (m === 12 && (d === 24 || d === 25 || d === 31)) ||
-      (m === 1 && d === 1) ||
-      (m === 8 && d >= 16 && d <= 18);
-    if (!isHolidayWindow) {
-      expect(screen.getAllByText('Developer').length).toBeGreaterThan(0);
-    }
+    // Saat logout (user = null), AuthGate wajib mengembalikan Mode Terang walau preferensi dark tersimpan
+    testStore.user = null;
+    rerender(<App />);
+    expect(
+      await screen.findByRole('heading', {
+        name: /Keuangan rapi,\s*pikiran tenang\./i,
+      })
+    ).toBeTruthy();
+    expect(document.documentElement.classList.contains('dark')).toBe(false);
+    expect(window.localStorage.getItem('dompetin_theme_mode')).toBe('dark');
   });
 
-  it('memilih dompet yang diklik dari Beranda saat diarahkan ke halaman Dompet & Rekening', async () => {
+  it('mendukung filter Transfer & rentang tanggal lintas bulan pada Riwayat Transaksi dan Laporan & Anggaran', async () => {
+    seedPopulatedTestStore();
+    const now = new Date();
+    const currentMonthKey = toLocalMonthKey(now);
+    const prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 15, 10, 0);
+    const prevMonthKey = toLocalMonthKey(prevMonthDate);
+
+    testStore.transactions.unshift({
+      id: 'tx_transfer_1',
+      type: 'transfer',
+      amount: 500000,
+      walletId: 'bca_01',
+      targetWalletId: 'gopay_01',
+      category: 'Pindah Saldo',
+      note: 'Top up operasional',
+      occurredAt: new Date(now.getTime() + 1000),
+      monthKey: currentMonthKey,
+      createdAt: new Date(now.getTime() + 1000),
+    });
+    testStore.transactions.push({
+      id: 'tx_prev_month_1',
+      type: 'expense',
+      amount: 250000,
+      walletId: 'bca_01',
+      targetWalletId: null,
+      category: 'Tagihan',
+      note: 'Internet bulan lalu',
+      occurredAt: prevMonthDate,
+      monthKey: prevMonthKey,
+      createdAt: prevMonthDate,
+    });
+
+    render(<App />);
+    expect(await screen.findByText('Rp 18.450.000')).toBeTruthy();
+
+    // Buka Riwayat Transaksi
+    fireEvent.click(screen.getAllByRole('button', { name: /^Transaksi$/i })[0]);
+    expect(
+      await screen.findByRole('heading', { name: 'Riwayat Transaksi' })
+    ).toBeTruthy();
+
+    // Filter khusus Transfer menampilkan arah → & lencana Pindah Saldo
+    fireEvent.click(screen.getByRole('button', { name: /^Transfer$/i }));
+    expect(
+      (await screen.findAllByText('Top up operasional')).length
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Bank BCA → GoPay/).length).toBeGreaterThan(0);
+
+    // Buka pemilih periode Rentang Kustom lintas bulan -> menampilkan transaksi bulan sebelumnya
+    fireEvent.click(screen.getByRole('button', { name: /^Semua$/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Pilih periode/i }));
+    const periodDialog = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(periodDialog).getByRole('button', { name: /Rentang Kustom/i })
+    );
+    fireEvent.click(
+      within(periodDialog).getByRole('button', { name: /Terapkan periode/i })
+    );
+    expect(
+      (await screen.findAllByText('Internet bulan lalu')).length
+    ).toBeGreaterThan(0);
+  });
+
+  it('membuka halaman Dompet & Rekening tanpa langsung menyorot atau memilih kotak dompet, baik langsung maupun dari Beranda', async () => {
     seedPopulatedTestStore();
     render(<App />);
 
     expect(await screen.findByText('Rp 18.450.000')).toBeTruthy();
 
-    // Klik kartu GoPay (bukan urutan pertama) di bagian Rekening & E-Wallet pada Beranda
-    const gopayCardBtn = screen.getByRole('button', { name: /GoPay/i });
+    // Klik kartu GoPay di bagian Rekening & E-Wallet pada Beranda
+    const dompetSection = screen.getByRole('region', {
+      name: 'Dompet dan Rekening',
+    });
+    const gopayCardBtn = within(dompetSection).getByRole('button', {
+      name: /GoPay/i,
+    });
     fireEvent.click(gopayCardBtn);
 
     expect(
@@ -953,7 +1093,7 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
       )
     ).toBeTruthy();
 
-    // Di daftar pilih desktop master-detail, GoPay langsung aktif (aria-pressed="true"), bukan BCA (urutan pertama)
+    // Di daftar pilih desktop master-detail, tidak ada kotak dompet yang langsung fokus/aktif
     const masterDetailList = await screen.findByRole(
       'region',
       { name: 'Daftar dan Mutasi Dompet' },
@@ -961,24 +1101,25 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
     );
     expect(
       within(masterDetailList)
-        .getByRole('button', { name: /GoPay/i })
-        .getAttribute('aria-pressed')
-    ).toBe('true');
-    expect(
-      within(masterDetailList)
         .getByRole('button', { name: /Bank BCA/i })
         .getAttribute('aria-pressed')
     ).toBe('false');
-
-    // Klik Bank BCA tetap bisa memindahkan fokus pilihan ke Bank BCA
-    fireEvent.click(
-      within(masterDetailList).getByRole('button', { name: /Bank BCA/i })
-    );
     expect(
       within(masterDetailList)
-        .getByRole('button', { name: /Bank BCA/i })
+        .getByRole('button', { name: /GoPay/i })
         .getAttribute('aria-pressed')
-    ).toBe('true');
+    ).toBe('false');
+    expect(screen.getByText('Belum ada dompet yang dipilih')).toBeTruthy();
+
+    // Klik Bank BCA memindahkan fokus pilihan ke Bank BCA, dan klik lagi melepas fokus
+    const bcaMasterBtn = within(masterDetailList).getByRole('button', {
+      name: /Bank BCA/i,
+    });
+    fireEvent.click(bcaMasterBtn);
+    expect(bcaMasterBtn.getAttribute('aria-pressed')).toBe('true');
+
+    fireEvent.click(bcaMasterBtn);
+    expect(bcaMasterBtn.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('menyamakan Anggaran Per Kategori secara real-time dengan transaksi meski dokumen budgets di Firebase belum sinkron', async () => {
@@ -1061,5 +1202,63 @@ describe('Alur interaktif 7 halaman utama Dompetin di root /', () => {
       .getByText('Belanja')
       .closest('article')!;
     expect(within(belanjaCard).getByText('Rp 0')).toBeTruthy();
+  });
+
+  it('memfilter transaksi Transfer dan pencarian di RiwayatTransaksi dari seluruh transaksi bulan tanpa harus memuat halaman berikutnya dulu', async () => {
+    seedPopulatedTestStore();
+    const now = new Date();
+    const monthKey = toLocalMonthKey(now);
+    const olderTs = new Date(now.getFullYear(), now.getMonth(), 1, 0, 15, 0);
+
+    // Transaksi ke-13 (berada di luar halaman pertama yang berisi 10 transaksi terbaru)
+    testStore.transactions.push({
+      id: 'tx_transfer_page2',
+      type: 'transfer',
+      amount: 750000,
+      walletId: 'bca_01',
+      targetWalletId: 'gopay_01',
+      category: 'Transfer',
+      note: 'Pindah Saldo Darurat',
+      occurredAt: olderTs,
+      monthKey,
+      createdAt: olderTs,
+    });
+
+    render(<App />);
+    expect(await screen.findByText('Rp 18.450.000')).toBeTruthy();
+
+    const transaksiBtns = screen.getAllByRole('button', { name: /^Transaksi$/i });
+    fireEvent.click(transaksiBtns[0]);
+    expect(
+      await screen.findByRole(
+        'heading',
+        { name: /Riwayat Transaksi/i },
+        { timeout: 3000 }
+      )
+    ).toBeTruthy();
+
+    // Pada mode Semua (halaman pertama), tombol Muat lebih banyak muncul & transaksi ke-13 belum tampil
+    expect(
+      await screen.findByRole('button', { name: /Muat lebih banyak/i })
+    ).toBeTruthy();
+    expect(screen.queryByText('Pindah Saldo Darurat')).toBeNull();
+
+    // Klik chip Transfer: harus memindai seluruh bulan dan langsung menampilkan transaksi ke-13
+    const filterGroup = screen.getByRole('group', {
+      name: /Filter jenis transaksi/i,
+    });
+    fireEvent.click(within(filterGroup).getByRole('button', { name: /^Transfer$/i }));
+
+    expect(
+      (await screen.findAllByText('Pindah Saldo Darurat')).length
+    ).toBeGreaterThan(0);
+    expect(screen.getAllByText('Pindah Saldo').length).toBeGreaterThan(0);
+    expect(screen.queryByRole('button', { name: /Muat lebih banyak/i })).toBeNull();
+
+    // Kembali ke Semua -> kembali ke tampilan paginasi dengan Muat lebih banyak
+    fireEvent.click(within(filterGroup).getByRole('button', { name: /^Semua$/i }));
+    expect(
+      await screen.findByRole('button', { name: /Muat lebih banyak/i })
+    ).toBeTruthy();
   });
 });

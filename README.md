@@ -101,7 +101,7 @@ Seluruh data pengguna tersinkronisasi secara _real-time_ lintas **Mobile, Tablet
     <td width="50%">
       <h3>📱 8. Akun, Pengaturan &amp; Sinkronisasi Offline</h3>
       <ul>
-        <li><strong>Halaman Akun, Pengaturan &amp; Profil (v1.3.0):</strong> Pengelolaan profil (ubah nama &amp; tanggal lahir), lencana metode masuk ikon <code>mail</code> vs <strong>Google</strong>, atur ulang kata sandi, serta aksi keluar akun.</li>
+        <li><strong>Halaman Akun, Pengaturan &amp; Profil (v1.4.0):</strong> Mode Gelap <em>Midnight Slate &amp; Mint</em> (Ikuti Sistem · Terang · Gelap), foto profil Google HD + pratinjau interaktif, edit nama &amp; tanggal lahir, reset kata sandi 2 langkah, konfirmasi keluar akun, dan kartu info legal lengkap.</li>
         <li><strong>Lencana Developer &amp; 5 Tema Avatar Musiman 3D:</strong> Ornamen medali eksklusif otomatis (<em>Happy Birthday</em>, <em>Idulfitri</em>, <em>Hari Natal</em>, <em>Tahun Baru</em> dinamis, <em>17 Agustus</em>, serta mahkota <em>Developer</em>) yang tersinkron ke <em>sidebar</em> desktop mengikuti zona waktu lokal WIB/WITA/WIT serta sinkronisasi jadwal Sidang Isbat/SKB otomatis via <code>/api/seasonal-holidays</code>.</li>
         <li><strong>Navigasi Cerdas 4 Tab (<code>Beranda · Transaksi · Anggaran · Akun</code>), Auto-Backfill Schema &amp; Mode Offline:</strong> Tetap dapat diakses penuh saat offline (antrean IndexedDB otomatis sinkron saat online), serta otomatis melengkapi field skema terbaru pada seluruh dokumen lama (<code>users</code>, <code>wallets</code>, <code>transactions</code>, <code>budgets</code>, <code>savingGoals</code>) saat sesi dibuka.</li>
       </ul>
@@ -211,15 +211,15 @@ dompetin/
 │   ├── 🗄️ DATABASE.md                     # Skema Firestore, runTransaction, indeks, & rules
 │   └── 🏗️ ARCHITECTURE.md                 # Arsitektur sistem, export engine, & deployment
 │
-├── 📁 releases/                           # Catatan rilis resmi (v1.0.0.md, v1.1.0.md, v1.2.0.md, v1.3.0.md)
+├── 📁 releases/                           # Catatan rilis resmi (v1.0.0.md – v1.4.0.md)
 │
 ├── 📁 src/
 │   ├── 📄 App.tsx                         # AuthGate, lazy-loading halaman, & router SPA `/`
 │   ├── 🎨 index.css                       # Token CSS Crisp Emerald, custom scrollbar, modal @container, & @media print
 │   ├── 🚀 main.tsx                        # Entry point React, mount root, & registrasi Service Worker
 │   ├── ⚙️ config/firebase.ts              # Inisialisasi Firebase Auth, Firestore Cache, & Emulator
-│   ├── 🧠 context/                        # AuthContext, FinanceContext, NavigationContext
-│   ├── 🧩 components/                     # AppShell, DompetinLogo, Icon, materialSymbolIcons, UserAvatar,
+│   ├── 🧠 context/                        # AuthContext, FinanceContext, NavigationContext, ThemeContext
+│   ├── 🧩 components/                     # AppShell, DompetinLogo, Icon, materialSymbolIcons, UserAvatar, PeriodPickerModal,
 │   │                                      # LegalDocumentModal, ModalDialog, GoalDepositModal, TransactionRow, PrintableRecapReport
 │   ├── 📄 pages/                          # Akun, Beranda, CatatTransaksi, DompetRekening,
 │   │                                      # LaporanAnggaran, MasukDaftar, RiwayatTransaksi, TargetTabungan

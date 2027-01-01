@@ -1,6 +1,6 @@
 ---
 name: "Dompetin - Crisp Emerald"
-description: "Sistem desain modern, bersih, dan ramah untuk aplikasi pencatatan keuangan pribadi Dompetin (v1.3.0) di perangkat mobile, tablet, desktop, serta output ekspor PDF dan Excel."
+description: "Sistem desain modern, bersih, dan ramah untuk aplikasi pencatatan keuangan pribadi Dompetin (v1.4.0) di perangkat mobile, tablet, desktop (Mode Terang Crisp Emerald & Mode Gelap Midnight Slate & Mint), serta output ekspor PDF dan Excel."
 ---
 
 ## Overview

@@ -1,6 +1,6 @@
 # System Architecture - Dompetin
 
-> **Arsitektur Inti:** **Aplikasi Web Pengelolaan Keuangan Pribadi (v1.3.0)** (*Client-Side Single Page Application* di root `/`) berbasis **React 19 + TypeScript + Vite + Tailwind CSS** yang terhubung langsung ke **Firebase Authentication** dan **Cloud Firestore** dengan sinkronisasi *real-time* (`onSnapshot`), rekonsiliasi anggaran *real-time* + *auto-heal*, operasi saldo atomik (`runTransaction`), dukungan *offline-first* (`persistentLocalCache`), sistem lencana Developer & tema avatar musiman lokal (`WIB`/`WITA`/`WIT`), serta ekspor laporan **PDF** dan **Excel (`.xlsx`)** di sisi klien.
+> **Arsitektur Inti:** **Aplikasi Web Pengelolaan Keuangan Pribadi (v1.4.0)** (*Client-Side Single Page Application* di root `/`) berbasis **React 19 + TypeScript + Vite + Tailwind CSS** yang terhubung langsung ke **Firebase Authentication** dan **Cloud Firestore** dengan sinkronisasi *real-time* (`onSnapshot`), rekonsiliasi anggaran *real-time* + *auto-heal*, operasi saldo atomik (`runTransaction`), dukungan *offline-first* (`persistentLocalCache`), dukungan Mode Gelap *Midnight Slate & Mint*, filter rentang tanggal lintas bulan, sistem lencana Developer & tema avatar musiman lokal (`WIB`/`WITA`/`WIT`) dengan foto profil Google HD, serta ekspor laporan **PDF** dan **Excel (`.xlsx`)** di sisi klien.
 
 ---
 
@@ -100,7 +100,7 @@ dompetin/
 │   └── fonts/                      # Font teks lokal (Plus Jakarta Sans, Instrument Sans, Spline Sans Mono)
 ├── docs/                           # Dokumentasi produk, UX, desain, database, & arsitektur
 ├── api/                            # Vercel Serverless endpoint (/api/seasonal-holidays sinkronisasi SKB & Sidang Isbat)
-├── releases/                       # Catatan rilis versi (v1.0.0.md, v1.1.0.md, v1.2.0.md, v1.3.0.md)
+├── releases/                       # Catatan rilis versi (v1.0.0.md – v1.4.0.md)
 ├── src/
 │   ├── App.tsx                     # Root AuthGate, lazy-loading 5 halaman, & normalisasi path `/`
 │   ├── main.tsx                    # Entry point React 19

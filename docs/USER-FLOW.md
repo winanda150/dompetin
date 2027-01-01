@@ -1,6 +1,6 @@
 # User Flow Documentation - Dompetin
 
-> **Tujuan Dokumen:** Memetakan perjalanan pengguna (*user journey*), arsitektur navigasi SPA cerdas di root `/` (v1.3.0), alur tugas inti termasuk ekspor **PDF & Excel (`.xlsx`)**, tema avatar musiman & lencana Developer, serta penanganan kondisi khusus (*edge cases*) pada **Dompetin**.
+> **Tujuan Dokumen:** Memetakan perjalanan pengguna (*user journey*), arsitektur navigasi SPA cerdas di root `/` (v1.4.0), alur tugas inti termasuk filter lintas bulan & ekspor **PDF & Excel (`.xlsx`)**, transfer antardompet, Mode Gelap & Tema Tampilan, foto profil Google HD + pratinjau avatar, tema avatar musiman & lencana Developer, serta penanganan kondisi khusus (*edge cases*) pada **Dompetin**.
 
 ---
 
@@ -17,7 +17,7 @@ Seluruh halaman berjalan pada satu URL root `/` (*Single Page Application*) tanp
 | **Laporan & Anggaran** (`anggaran`) | Tab 3 (Bottom Nav) | Menu 3 (Sidebar) | Arus kas 3 bulan, *Tren Arus Kas* 3/6 bulan, batas 6 kategori (rekonsiliasi *real-time*), & modal Atur Anggaran |
 | **Dompet & Rekening** (`dompet`) | Kartu di Beranda / Menu *Keuangan & Aset* di Akun | Menu 4 (Sidebar) | Total gabungan, sorotan dompet terpilih, Empty State, Lihat Mutasi, Pindah Saldo, & Tambah Dompet |
 | **Target Tabungan** (`tabungan`) | Kartu di Beranda / Menu *Keuangan & Aset* di Akun | Menu 5 (Sidebar) & Kartu Beranda | Progres gabungan, Buat Target Baru (+ pilih ikon), & Setor Tabungan (+ chip nominal cepat) |
-| **Akun & Pengaturan** (`akun`) | Tab 4 (Bottom Nav) | Footer Profil Sidebar | Profil (+ avatar medali/lencana dinamis), ubah nama & tanggal lahir, akses Dompet & Target (Mobile/Tablet), atur ulang sandi (kondisional Email vs Google), status sinkronisasi, info legal, versi `v1.3.0`, & Keluar akun |
+| **Akun & Pengaturan** (`akun`) | Tab 4 (Bottom Nav) | Footer Profil Sidebar | Profil (+ foto Google HD, pratinjau avatar, medali/lencana dinamis), Tema Tampilan (Sistem/Terang/Gelap), Edit Profil (nama & tanggal lahir), akses Dompet & Target (Mobile/Tablet), reset sandi 2 langkah (kondisional Email vs Google), status sinkronisasi, info legal & kontak, versi `v1.4.0`, & konfirmasi Keluar akun |
 
 **Aturan Interaksi Shell (v1.2.0):**
 - **Smart Bottom Navigation (4 Tab):** Navigasi bawah Mobile & Tablet menampilkan **Beranda · Transaksi · Anggaran · Akun**. Membuka sub-halaman seperti *Dompet & Rekening* atau *Target Tabungan* dari Beranda atau Akun mempertahankan konteks navigasi sebelumnya.

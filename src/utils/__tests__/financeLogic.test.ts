@@ -10,12 +10,17 @@ import {
   validateTransferRequest,
 } from '../formatCurrency';
 import {
+  formatPeriodLabel,
   formatRelativeDateHeading,
+  getMonthKeysInRange,
+  getPresetDateRange,
   getRecentMonthOptions,
   groupTransactionsByDate,
+  isTransactionInPeriod,
   resolveQuickDateChoice,
   toLocalMonthKey,
 } from '../dateGrouping';
+import { toHdAvatarUrl } from '../../components/UserAvatar';
 import {
   normalizeBudget,
   normalizeSavingGoal,
@@ -371,5 +376,83 @@ describe('reconcileBudgetWithTransactions sinkronisasi real-time anggaran', () =
     expect(reconciled.categories.Belanja).toEqual({ limit: 1000000, spent: 27000 });
     expect(reconciled.categories.Tagihan).toEqual({ limit: 900000, spent: 0 });
     expect(hasBudgetSpentMismatch(reconciled, reconciled)).toBe(false);
+  });
+});
+
+describe('v1.4.0 filter rentang tanggal lintas bulan & avatar Google HD', () => {
+  it('menghitung daftar monthKey dan memfilter transaksi pada rentang kustom lintas bulan', () => {
+    expect(getMonthKeysInRange('2026-11-15', '2027-01-05')).toEqual([
+      '2026-11',
+      '2026-12',
+      '2027-01',
+    ]);
+
+    const ref = new Date(2026, 11, 28, 12, 0); // 28 Des 2026
+    expect(getPresetDateRange('7d', ref)).toEqual({
+      startDate: '2026-12-22',
+      endDate: '2026-12-28',
+    });
+    expect(getPresetDateRange('cross', ref)).toEqual({
+      startDate: '2026-11-01',
+      endDate: '2026-12-28',
+    });
+    expect(
+      formatPeriodLabel(
+        { kind: 'range', startDate: '2026-11-01', endDate: '2026-12-28' },
+        { includeSameYear: false }
+      )
+    ).toBe('1 Nov – 28 Des');
+    expect(
+      formatPeriodLabel(
+        { kind: 'range', startDate: '2026-11-01', endDate: '2026-12-28' },
+        { includeSameYear: true }
+      )
+    ).toBe('1 Nov 2026 – 28 Des 2026');
+
+    const txNov: Transaction = {
+      id: 'tx_nov',
+      type: 'expense',
+      amount: 50000,
+      walletId: 'bca',
+      targetWalletId: null,
+      category: 'Makanan',
+      occurredAt: new Date(2026, 10, 15, 10, 0),
+      monthKey: '2026-11',
+      createdAt: new Date(2026, 10, 15, 10, 0),
+    };
+    const txOct: Transaction = {
+      ...txNov,
+      id: 'tx_oct',
+      occurredAt: new Date(2026, 9, 25, 10, 0),
+      monthKey: '2026-10',
+    };
+    const range = {
+      kind: 'range' as const,
+      startDate: '2026-11-01',
+      endDate: '2026-12-28',
+    };
+    expect(isTransactionInPeriod(txNov, range)).toBe(true);
+    expect(isTransactionInPeriod(txOct, range)).toBe(false);
+  });
+
+  it('meningkatkan resolusi URL foto profil Google ke =s512-c dan menormalkan photoURL profil', () => {
+    expect(
+      toHdAvatarUrl('https://lh3.googleusercontent.com/a/ACg8ocL=s96-c')
+    ).toBe('https://lh3.googleusercontent.com/a/ACg8ocL=s512-c');
+    expect(toHdAvatarUrl('https://lh3.googleusercontent.com/a/ACg8ocL')).toBe(
+      'https://lh3.googleusercontent.com/a/ACg8ocL=s512-c'
+    );
+    expect(toHdAvatarUrl(null)).toBe('');
+
+    const normalized = normalizeUserProfile('u1', {
+      displayName: 'Raka Pratama',
+      email: 'raka@dompetin.test',
+      authProvider: 'google.com',
+      photoURL: 'https://lh3.googleusercontent.com/a/ACg8ocL=s96-c',
+      createdAt: new Date('2026-12-01T00:00:00Z'),
+    });
+    expect(normalized.photoURL).toBe(
+      'https://lh3.googleusercontent.com/a/ACg8ocL=s96-c'
+    );
   });
 });

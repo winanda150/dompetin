@@ -115,6 +115,10 @@ export async function ensureUserInitialized(
   const firestore = db;
   const userRef = doc(firestore, 'users', firebaseUser.uid);
   const existingSnap = await getDoc(userRef);
+  const firebasePhotoUrl =
+    typeof firebaseUser.photoURL === 'string' && firebaseUser.photoURL.trim()
+      ? firebaseUser.photoURL.trim().slice(0, 512)
+      : null;
 
   if (existingSnap.exists()) {
     const existingData = existingSnap.data();
@@ -123,10 +127,21 @@ export async function ensureUserInitialized(
       existingData,
       { birthDate: options?.birthDate }
     );
-    return normalizeUserProfile(
-      firebaseUser.uid,
-      patchedFields ? { ...existingData, ...patchedFields } : existingData
-    );
+    const mergedData: Record<string, unknown> = patchedFields
+      ? { ...existingData, ...patchedFields }
+      : { ...existingData };
+
+    if (firebasePhotoUrl && existingData.photoURL !== firebasePhotoUrl) {
+      mergedData.photoURL = firebasePhotoUrl;
+      void updateDoc(userRef, {
+        photoURL: firebasePhotoUrl,
+        updatedAt: Timestamp.now(),
+      }).catch(() => {
+        // Best-effort sync; foto tetap tersedia dari Firebase Auth
+      });
+    }
+
+    return normalizeUserProfile(firebaseUser.uid, mergedData);
   }
 
   const providerId = firebaseUser.providerData[0]?.providerId;
@@ -180,6 +195,7 @@ export async function ensureUserInitialized(
         email: cleanEmail,
         ...USER_PROFILE_SCHEMA_DEFAULTS,
         authProvider,
+        photoURL: firebasePhotoUrl,
         birthDate: normalizedBirthDate,
         createdAt: now,
       });
@@ -236,6 +252,7 @@ export async function ensureUserInitialized(
     email: cleanEmail,
     currency: 'IDR',
     authProvider,
+    photoURL: firebasePhotoUrl,
     role: null,
     birthDate: normalizedBirthDate,
     createdAt: now.toDate(),

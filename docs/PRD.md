@@ -6,7 +6,7 @@
 | :--- | :--- |
 | **Nama Produk** | Dompetin |
 | **Kategori Aplikasi** | Web Application Dashboard (Pengelolaan Keuangan Pribadi) |
-| **Versi** | `v1.3.0` (Production-Ready SPA) |
+| **Versi** | `v1.4.0` (Production-Ready SPA) |
 | **Target Platform** | Aplikasi Web Responsif Penuh (Mobile `<640px`, Tablet `640–1023px`, Desktop `1024px–1440px+`) |
 | **Bahasa & Mata Uang** | Bahasa Indonesia / Rupiah (`IDR`) |
 | **Infrastruktur** | React 19 + TypeScript + Vite 6 + Tailwind CSS 3 + Firebase 11 (Auth & Cloud Firestore) + `write-excel-file` |
@@ -17,7 +17,7 @@
 ## 1. Latar Belakang & Masalah Pengguna
 Banyak mahasiswa (usia 18+ yang belum bekerja) maupun pekerja muda di Indonesia berhenti mencatat keuangan di tengah bulan karena aplikasi yang ada terasa seperti *spreadsheet* akuntansi yang rumit. Uang saku atau gaji mereka masuk ke rekening bank (*Bank BCA*), sementara pengeluaran harian tersebar di e-wallet (*GoPay*, *OVO*) dan uang tunai, sehingga sulit mengetahui total saldo bersih, sisa batas belanja, maupun rekap transaksi bulanan secara cepat.
 
-### Solusi Dompetin (v1.3.0)
+### Solusi Dompetin (v1.4.0)
 1. **Catat Cepat (< 5 Detik):** Formulir fokus dengan *quick amount chips* (`+10rb` s.d. `+100rb`), pilihan sumber dana satu ketuk, dan pratinjau **Ringkasan Transaksi** sebelum simpan.
 2. **Satu Pandangan Terpadu & Privasi:** Total saldo bersih dengan tombol privasi ikon mata (menyembunyikan seluruh nominal sensitif di Beranda), arus kas bulanan, kartu dompet yang langsung memilih & menyorot dompet tujuan di *Dompet & Rekening*, anggaran, dan target tabungan.
 3. **Sinkronisasi Real-Time, Rekonsiliasi Anggaran & Offline-First:** Perubahan tersinkronisasi lintas perangkat via Firestore `onSnapshot`. Saat internet mati (*offline*), pencatatan transaksi maupun pengelolaan dompet tetap berjalan dan disimpan sementara di penyimpanan lokal secara senyap di latar belakang, lalu otomatis disinkronkan ke Firebase dan dibersihkan dari lokal begitu kembali *online*. Sistem juga menghitung ulang **Total Pengeluaran**, **Total Pemasukan**, serta **Anggaran Per Kategori** langsung dari koleksi `transactions` disertai perbaikan otomatis (*auto-heal*) dokumen `budgets`.
@@ -119,7 +119,7 @@ Banyak mahasiswa (usia 18+ yang belum bekerja) maupun pekerja muda di Indonesia 
   - Bagian **Keuangan & Aset** (Mobile & Tablet) sebagai pintasan menuju **Dompet & Rekening** dan **Target Tabungan**.
   - Bagian **Keamanan & Akun**: tombol **Atur Ulang Kata Sandi** untuk mengirim tautan pemulihan ke email terdaftar (hanya tampil/aktif untuk akun **Email & Sandi**; disembunyikan atau diganti keterangan non-klik bagi akun **Google** karena kata sandi dikelola oleh Google).
   - Indikator status **Sinkronisasi Cloud** (*Real-time Firebase*) dan **Simpan Offline** (*Siap*).
-  - **Informasi Legal & Versi**: tautan **Syarat & Ketentuan**, **Kebijakan Privasi**, serta **Versi Aplikasi Web** (`v1.3.0`), diikuti tombol **Keluar dari akun**.
+  - **Informasi Legal & Versi**: tautan **Syarat & Ketentuan**, **Kebijakan Privasi**, serta **Versi Aplikasi Web** (`v1.4.0`), diikuti tombol **Keluar dari akun**.
   - *(Pengaturan sembunyikan saldo tetap terpusat di ikon mata pada halaman Beranda agar tidak duplikatif.)*
 
 ---

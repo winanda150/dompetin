@@ -1,7 +1,21 @@
-import { useId } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { AvatarThemeId, ResolvedAvatarTheme } from '../utils/seasonalTheme';
 
-export type UserAvatarSize = 'sm' | 'md' | 'lg';
+export type UserAvatarSize = 'sm' | 'md' | 'lg' | 'xl';
+
+export function toHdAvatarUrl(url?: string | null): string {
+  const clean = (url || '').trim();
+  if (!clean) return '';
+  if (clean.includes('googleusercontent.com')) {
+    if (/=s\d+(-c)?(\?|$)/.test(clean)) {
+      return clean.replace(/=s\d+(-c)?(\?|$)/, '=s512-c$2');
+    }
+    if (!clean.includes('=') && !clean.includes('?')) {
+      return `${clean}=s512-c`;
+    }
+  }
+  return clean;
+}
 
 export function getUserInitials(nameOrEmail: string | undefined): string {
   const clean = (nameOrEmail || '').trim();
@@ -87,12 +101,12 @@ const TOP_PADDING_BY_THEME: Record<
   Exclude<AvatarThemeId, 'standard'>,
   Record<UserAvatarSize, string>
 > = {
-  developer: { sm: 'pt-[11px]', md: 'pt-[16px]', lg: 'pt-[20px]' },
-  birthday: { sm: 'pt-[13px]', md: 'pt-[19px]', lg: 'pt-[24px]' },
-  idulfitri: { sm: 'pt-[14px]', md: 'pt-[20px]', lg: 'pt-[26px]' },
-  natal: { sm: 'pt-[12px]', md: 'pt-[18px]', lg: 'pt-[22px]' },
-  tahun_baru: { sm: 'pt-[12px]', md: 'pt-[17px]', lg: 'pt-[22px]' },
-  kemerdekaan: { sm: 'pt-[13px]', md: 'pt-[19px]', lg: 'pt-[24px]' },
+  developer: { sm: 'pt-[11px]', md: 'pt-[16px]', lg: 'pt-[20px]', xl: 'pt-[30px]' },
+  birthday: { sm: 'pt-[13px]', md: 'pt-[19px]', lg: 'pt-[24px]', xl: 'pt-[36px]' },
+  idulfitri: { sm: 'pt-[14px]', md: 'pt-[20px]', lg: 'pt-[26px]', xl: 'pt-[38px]' },
+  natal: { sm: 'pt-[12px]', md: 'pt-[18px]', lg: 'pt-[22px]', xl: 'pt-[34px]' },
+  tahun_baru: { sm: 'pt-[12px]', md: 'pt-[17px]', lg: 'pt-[22px]', xl: 'pt-[34px]' },
+  kemerdekaan: { sm: 'pt-[13px]', md: 'pt-[19px]', lg: 'pt-[24px]', xl: 'pt-[36px]' },
 };
 
 const ORNAMENT_SIZE_BY_THEME: Record<
@@ -103,31 +117,37 @@ const ORNAMENT_SIZE_BY_THEME: Record<
     sm: 'w-[28px] h-[20px] -top-0.5 drop-shadow-[0_2px_3px_rgba(120,53,15,0.28)]',
     md: 'w-10 h-[29px] top-0 drop-shadow-[0_2px_4px_rgba(120,53,15,0.28)]',
     lg: 'w-[50px] h-[36px] -top-0.5 drop-shadow-[0_3px_5px_rgba(120,53,15,0.28)]',
+    xl: 'w-16 h-[46px] top-0 drop-shadow-[0_4px_6px_rgba(120,53,15,0.3)]',
   },
   birthday: {
     sm: 'w-[32px] h-[26px] -top-0.5 drop-shadow-[0_2px_3px_rgba(131,24,67,0.28)]',
     md: 'w-[44px] h-[36px] -top-0.5 drop-shadow-[0_2px_4px_rgba(131,24,67,0.28)]',
     lg: 'w-[56px] h-[46px] -top-0.5 drop-shadow-[0_3px_5px_rgba(131,24,67,0.28)]',
+    xl: 'w-[72px] h-[59px] -top-0.5 drop-shadow-[0_4px_6px_rgba(131,24,67,0.3)]',
   },
   idulfitri: {
     sm: 'w-[35px] h-[27px] -top-0.5 drop-shadow-[0_2px_3px_rgba(6,78,59,0.28)]',
     md: 'w-[48px] h-[38px] -top-0.5 drop-shadow-[0_2px_4px_rgba(6,78,59,0.28)]',
     lg: 'w-[62px] h-[48px] -top-0.5 drop-shadow-[0_3px_5px_rgba(6,78,59,0.28)]',
+    xl: 'w-[80px] h-[62px] -top-0.5 drop-shadow-[0_4px_6px_rgba(6,78,59,0.3)]',
   },
   natal: {
     sm: 'w-[31px] h-[24px] -top-0.5 drop-shadow-[0_2px_3px_rgba(127,29,29,0.28)]',
     md: 'w-[42px] h-[33px] -top-0.5 drop-shadow-[0_2px_4px_rgba(127,29,29,0.28)]',
     lg: 'w-[54px] h-[42px] -top-0.5 drop-shadow-[0_3px_5px_rgba(127,29,29,0.28)]',
+    xl: 'w-[70px] h-[54px] -top-0.5 drop-shadow-[0_4px_6px_rgba(127,29,29,0.3)]',
   },
   tahun_baru: {
     sm: 'w-[43px] h-[20px] top-0 drop-shadow-[0_2px_3px_rgba(15,23,42,0.26)]',
     md: 'w-[58px] h-[27px] top-0 drop-shadow-[0_2px_4px_rgba(15,23,42,0.26)]',
     lg: 'w-[74px] h-[34px] top-0 drop-shadow-[0_3px_5px_rgba(15,23,42,0.26)]',
+    xl: 'w-[96px] h-[44px] top-0 drop-shadow-[0_4px_6px_rgba(15,23,42,0.28)]',
   },
   kemerdekaan: {
     sm: 'w-[35px] h-[25px] -top-0.5 drop-shadow-[0_2px_3px_rgba(127,29,29,0.26)]',
     md: 'w-[48px] h-[34px] -top-0.5 drop-shadow-[0_2px_4px_rgba(127,29,29,0.26)]',
     lg: 'w-[62px] h-[44px] -top-0.5 drop-shadow-[0_3px_5px_rgba(127,29,29,0.26)]',
+    xl: 'w-[80px] h-[57px] -top-0.5 drop-shadow-[0_4px_6px_rgba(127,29,29,0.28)]',
   },
 };
 
@@ -843,28 +863,48 @@ export function UserAvatar({
   initials,
   theme,
   size = 'lg',
+  photoUrl,
   activeInSidebar = false,
 }: {
   initials: string;
   theme: ResolvedAvatarTheme;
   size?: UserAvatarSize;
+  photoUrl?: string | null;
   activeInSidebar?: boolean;
 }) {
   const rawId = useId();
   const uid = rawId.replace(/[^a-zA-Z0-9_-]/g, '');
+  const hdPhotoUrl = toHdAvatarUrl(photoUrl);
+  const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [hdPhotoUrl]);
+
+  const showPhoto = Boolean(hdPhotoUrl) && !imgFailed;
 
   if (theme.id === 'standard' || !theme.isThemed) {
     if (size === 'sm') {
       return (
         <span
           aria-hidden="true"
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full font-display text-label-lg ${
+          className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full font-display text-label-lg ${
             activeInSidebar
               ? 'bg-primary text-primary-on'
               : 'bg-surface-variant text-primary'
           }`}
         >
-          {initials}
+          {showPhoto ? (
+            <img
+              src={hdPhotoUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            initials
+          )}
         </span>
       );
     }
@@ -872,18 +912,58 @@ export function UserAvatar({
       return (
         <div
           aria-hidden="true"
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary font-display text-title-md text-primary-on"
+          className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary font-display text-title-md text-primary-on"
         >
-          {initials}
+          {showPhoto ? (
+            <img
+              src={hdPhotoUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            initials
+          )}
+        </div>
+      );
+    }
+    if (size === 'xl') {
+      return (
+        <div
+          aria-hidden="true"
+          className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary font-display text-3xl text-primary-on shadow-inner"
+        >
+          {showPhoto ? (
+            <img
+              src={hdPhotoUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            initials
+          )}
         </div>
       );
     }
     return (
       <div
         aria-hidden="true"
-        className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-primary font-display text-headline-md text-primary-on"
+        className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary font-display text-headline-md text-primary-on"
       >
-        {initials}
+        {showPhoto ? (
+          <img
+            src={hdPhotoUrl}
+            alt=""
+            referrerPolicy="no-referrer"
+            onError={() => setImgFailed(true)}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          initials
+        )}
       </div>
     );
   }
@@ -898,14 +978,18 @@ export function UserAvatar({
       ? 'w-[42px] h-[42px]'
       : size === 'md'
         ? 'w-[58px] h-[58px]'
-        : 'w-[76px] h-[76px]';
+        : size === 'xl'
+          ? 'w-[136px] h-[136px]'
+          : 'w-[76px] h-[76px]';
 
   const circleSizeClass =
     size === 'sm'
       ? 'w-9 h-9 text-label-lg'
       : size === 'md'
         ? 'w-12 h-12 text-title-md'
-        : 'w-16 h-16 text-headline-md';
+        : size === 'xl'
+          ? 'w-28 h-28 text-3xl'
+          : 'w-16 h-16 text-headline-md';
 
   return (
     <div
@@ -1053,13 +1137,23 @@ export function UserAvatar({
         )}
 
         <div
-          className={`${circleSizeClass} absolute flex items-center justify-center rounded-full font-display text-amber-50 shadow-inner`}
+          className={`${circleSizeClass} absolute flex items-center justify-center overflow-hidden rounded-full font-display text-amber-50 shadow-inner`}
           style={{
             background:
               'radial-gradient(circle at 30% 25%, #059669 0%, #006948 52%, #022C22 100%)',
           }}
         >
-          <span>{initials}</span>
+          {showPhoto ? (
+            <img
+              src={hdPhotoUrl}
+              alt=""
+              referrerPolicy="no-referrer"
+              onError={() => setImgFailed(true)}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <span>{initials}</span>
+          )}
         </div>
       </div>
     </div>

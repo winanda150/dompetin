@@ -3,6 +3,10 @@ import { DompetinLogoIcon } from '../../components/DompetinLogo';
 import { ErrorStateCard } from '../../components/DataStateViews';
 import { Icon } from '../../components/Icon';
 import { ModalDialog } from '../../components/ModalDialog';
+import {
+  PeriodPickerModal,
+  PeriodTriggerButton,
+} from '../../components/PeriodPickerModal';
 import { useAuth } from '../../context/AuthContext';
 import { useFinance } from '../../context/FinanceContext';
 import { useAppNavigation } from '../../context/NavigationContext';
@@ -26,7 +30,11 @@ import {
 } from '../../types/finance';
 import {
   formatMonthKeyLabel,
+  formatPeriodLabel,
+  getMonthKeysInRange,
   getRecentMonthOptions,
+  isTransactionInPeriod,
+  type PeriodFilter,
 } from '../../utils/dateGrouping';
 import {
   calculateNetCashflow,
@@ -79,21 +87,49 @@ export default function LaporanAnggaranPage() {
   const { currentMonthKey, updateCategoryLimits, pendingOps, isOffline } =
     useFinance();
 
-  const periodOptions = useMemo(() => getRecentMonthOptions(new Date(), 3), []);
   const sixMonthOptions = useMemo(
     () => [...getRecentMonthOptions(new Date(), 6)].reverse(),
     []
   );
 
-  const [selectedMonth, setSelectedMonth] = useState<string>(currentMonthKey);
+  const [periodFilter, setPeriodFilter] = useState<PeriodFilter>({
+    kind: 'month',
+    monthKey: currentMonthKey,
+  });
+  const [periodModalOpen, setPeriodModalOpen] = useState<boolean>(false);
   const [trendRange, setTrendRange] = useState<3 | 6>(3);
   const [activeTrendMonth, setActiveTrendMonth] =
     useState<string>(currentMonthKey);
 
+  const activeRangeMonthKeys = useMemo(() => {
+    if (periodFilter.kind === 'month') {
+      return [periodFilter.monthKey];
+    }
+    const keys = getMonthKeysInRange(
+      periodFilter.startDate,
+      periodFilter.endDate
+    );
+    return keys.length > 0 ? keys : [currentMonthKey];
+  }, [periodFilter, currentMonthKey]);
+
+  const targetBudgetMonthKey =
+    periodFilter.kind === 'month'
+      ? periodFilter.monthKey
+      : activeRangeMonthKeys[activeRangeMonthKeys.length - 1] ||
+        currentMonthKey;
+
+  const subscribedMonthKeys = useMemo(() => {
+    const merged = new Set<string>([
+      ...sixMonthOptions.map((o) => o.monthKey),
+      ...activeRangeMonthKeys,
+    ]);
+    return Array.from(merged).sort();
+  }, [sixMonthOptions, activeRangeMonthKeys]);
+
   const [rawMonthlyBudgets, setRawMonthlyBudgets] = useState<
     Record<string, Budget>
   >({});
-  const [sixMonthTransactions, setSixMonthTransactions] = useState<
+  const [subscribedTransactions, setSubscribedTransactions] = useState<
     Transaction[]
   >([]);
   const [transactionsLoaded, setTransactionsLoaded] = useState<boolean>(false);
@@ -109,7 +145,6 @@ export default function LaporanAnggaranPage() {
     setTransactionsLoaded(false);
     setErrorMsg(null);
 
-    const monthKeys = sixMonthOptions.map((o) => o.monthKey);
     const loadedSet = new Set<string>();
     let txReady = false;
 
@@ -121,9 +156,9 @@ export default function LaporanAnggaranPage() {
 
     const unsubTransactions = subscribeTransactionsForMonths(
       user.uid,
-      monthKeys,
+      subscribedMonthKeys,
       (items) => {
-        setSixMonthTransactions(items);
+        setSubscribedTransactions(items);
         setTransactionsLoaded(true);
         txReady = true;
         maybeFinishLoading();
@@ -136,7 +171,7 @@ export default function LaporanAnggaranPage() {
       }
     );
 
-    const unsubs = monthKeys.map((mKey) =>
+    const unsubs = subscribedMonthKeys.map((mKey) =>
       subscribeMonthlyBudget(
         user.uid,
         mKey,
@@ -160,16 +195,16 @@ export default function LaporanAnggaranPage() {
         unsub();
       }
     };
-  }, [user, sixMonthOptions, reloadTick]);
+  }, [user, subscribedMonthKeys, reloadTick]);
 
-  const effectiveSixMonthTransactions = useMemo(
+  const effectiveSubscribedTransactions = useMemo(
     () =>
       mergeTransactionsWithPending(
-        sixMonthTransactions,
+        subscribedTransactions,
         pendingOps,
-        sixMonthOptions.map((o) => o.monthKey)
+        subscribedMonthKeys
       ),
-    [sixMonthTransactions, pendingOps, sixMonthOptions]
+    [subscribedTransactions, pendingOps, subscribedMonthKeys]
   );
 
   const monthlyBudgets = useMemo(() => {
@@ -180,23 +215,22 @@ export default function LaporanAnggaranPage() {
       pendingOps
     );
     const reconciled: Record<string, Budget> = {};
-    for (const opt of sixMonthOptions) {
-      const rawBase =
-        rawMonthlyBudgets[opt.monthKey] || createEmptyBudget(opt.monthKey);
+    for (const mKey of subscribedMonthKeys) {
+      const rawBase = rawMonthlyBudgets[mKey] || createEmptyBudget(mKey);
       const baseWithLimits = applyBudgetLimitOverride(
         rawBase,
-        budgetLimitOverrides[opt.monthKey]
+        budgetLimitOverrides[mKey]
       );
-      reconciled[opt.monthKey] = reconcileBudgetWithTransactions(
+      reconciled[mKey] = reconcileBudgetWithTransactions(
         baseWithLimits,
-        effectiveSixMonthTransactions
+        effectiveSubscribedTransactions
       );
     }
     return reconciled;
   }, [
-    sixMonthOptions,
+    subscribedMonthKeys,
     rawMonthlyBudgets,
-    effectiveSixMonthTransactions,
+    effectiveSubscribedTransactions,
     pendingOps,
   ]);
 
@@ -225,12 +259,29 @@ export default function LaporanAnggaranPage() {
   ]);
 
   const isWaitingSelectedMonth =
-    initialLoading && (!rawMonthlyBudgets[selectedMonth] || !transactionsLoaded);
+    initialLoading &&
+    (!rawMonthlyBudgets[targetBudgetMonthKey] || !transactionsLoaded);
 
-  const budget = useMemo(
-    () => monthlyBudgets[selectedMonth] || createEmptyBudget(selectedMonth),
-    [monthlyBudgets, selectedMonth]
-  );
+  const budget = useMemo(() => {
+    if (periodFilter.kind === 'month') {
+      return (
+        monthlyBudgets[periodFilter.monthKey] ||
+        createEmptyBudget(periodFilter.monthKey)
+      );
+    }
+    const baseLimitsBudget =
+      monthlyBudgets[targetBudgetMonthKey] ||
+      createEmptyBudget(targetBudgetMonthKey);
+    const rangeTransactions = effectiveSubscribedTransactions.filter((tx) =>
+      isTransactionInPeriod(tx, periodFilter)
+    );
+    return reconcileBudgetWithTransactions(baseLimitsBudget, rangeTransactions);
+  }, [
+    periodFilter,
+    monthlyBudgets,
+    targetBudgetMonthKey,
+    effectiveSubscribedTransactions,
+  ]);
 
   const cashflow = useMemo(
     () => calculateNetCashflow(budget.totalIncome, budget.totalSpent),
@@ -242,9 +293,9 @@ export default function LaporanAnggaranPage() {
     [budget.totalSpent, budget.totalLimit]
   );
 
-  const selectedMonthLong = useMemo(
-    () => formatMonthKeyLabel(selectedMonth, 'long'),
-    [selectedMonth]
+  const selectedPeriodLong = useMemo(
+    () => formatPeriodLabel(periodFilter, { includeSameYear: true }),
+    [periodFilter]
   );
 
   const trendOptions = useMemo(
@@ -305,7 +356,7 @@ export default function LaporanAnggaranPage() {
           <DompetinLogoIcon size={40} className="h-9 w-9 sm:h-10 sm:w-10" />
           <div className="flex min-w-0 flex-col">
             <span className="truncate text-label-sm text-on-surface-variant">
-              {selectedMonthLong}
+              {selectedPeriodLong}
             </span>
             <span
               aria-hidden="true"
@@ -321,39 +372,19 @@ export default function LaporanAnggaranPage() {
             Laporan &amp; Anggaran
           </h1>
           <p className="text-body-md text-on-surface-variant">
-            Evaluasi arus kas bulanan dan kendalikan batas belanja tiap
-            kategori.
+            Evaluasi arus kas periode {selectedPeriodLong} dan kendalikan batas
+            belanja tiap kategori.
           </p>
         </div>
 
         <div className="flex shrink-0 items-center gap-2.5">
-          {/* Desktop Period Selector */}
-          <div
-            role="group"
-            aria-label="Pilih bulan laporan desktop"
-            className="hidden items-center gap-1 rounded-full border border-outline-variant/40 bg-surface-container-lowest p-1 lg:flex"
-          >
-            {periodOptions.map((opt) => {
-              const active = opt.monthKey === selectedMonth;
-              return (
-                <button
-                  key={opt.monthKey}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => {
-                    setSelectedMonth(opt.monthKey);
-                    setActiveTrendMonth(opt.monthKey);
-                  }}
-                  className={`min-h-[34px] shrink-0 rounded-full px-4 py-1.5 text-label-sm transition-colors duration-state ease-state ${
-                    active
-                      ? 'bg-primary text-primary-on'
-                      : 'text-on-surface-variant hover:bg-surface-container-low'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
+          {/* Desktop Period Trigger */}
+          <div className="hidden lg:flex">
+            <PeriodTriggerButton
+              period={periodFilter}
+              size="md"
+              onClick={() => setPeriodModalOpen(true)}
+            />
           </div>
 
           <button
@@ -368,41 +399,21 @@ export default function LaporanAnggaranPage() {
         </div>
       </header>
 
-      {/* Pemilih Periode Bulan untuk Mobile & Tablet */}
+      {/* Pemilih Periode untuk Mobile & Tablet */}
       <div className="flex items-center justify-between gap-4 lg:hidden">
-        <div
-          role="group"
-          aria-label="Pilih bulan laporan"
-          className="flex flex-wrap items-center gap-1.5 sm:rounded-full sm:border sm:border-outline-variant/40 sm:bg-surface-container-lowest sm:p-1"
-        >
-          {periodOptions.map((opt) => {
-            const active = opt.monthKey === selectedMonth;
-            return (
-              <button
-                key={opt.monthKey}
-                type="button"
-                aria-pressed={active}
-                onClick={() => {
-                  setSelectedMonth(opt.monthKey);
-                  setActiveTrendMonth(opt.monthKey);
-                }}
-                className={`min-h-[34px] shrink-0 rounded-full px-4 py-1.5 text-label-sm transition-colors duration-state ease-state ${
-                  active
-                    ? 'bg-primary text-primary-on'
-                    : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-variant sm:bg-transparent'
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
+        <PeriodTriggerButton
+          period={periodFilter}
+          onClick={() => setPeriodModalOpen(true)}
+        />
+        <span className="text-label-sm text-on-surface-variant sm:hidden">
+          {BUDGET_CATEGORY_ORDER.length} Kategori
+        </span>
         <span className="hidden text-label-sm text-on-surface-variant sm:inline">
           {BUDGET_CATEGORY_ORDER.length} Kategori Pengeluaran
         </span>
       </div>
 
-      {isWaitingSelectedMonth ? null : errorMsg && !monthlyBudgets[selectedMonth] ? (
+      {isWaitingSelectedMonth ? null : errorMsg && !monthlyBudgets[targetBudgetMonthKey] ? (
         <ErrorStateCard
           message={errorMsg}
           onRetry={() => setReloadTick((n) => n + 1)}
@@ -968,7 +979,21 @@ export default function LaporanAnggaranPage() {
         open={editModalOpen}
         onClose={() => setEditModalOpen(false)}
         budget={budget}
-        onSave={(limits) => updateCategoryLimits(selectedMonth, limits)}
+        onSave={(limits) => updateCategoryLimits(targetBudgetMonthKey, limits)}
+      />
+
+      <PeriodPickerModal
+        open={periodModalOpen}
+        period={periodFilter}
+        onClose={() => setPeriodModalOpen(false)}
+        onApply={(next) => {
+          setPeriodFilter(next);
+          if (next.kind === 'month') {
+            setActiveTrendMonth(next.monthKey);
+          } else {
+            setActiveTrendMonth(next.endDate.slice(0, 7));
+          }
+        }}
       />
     </div>
   );

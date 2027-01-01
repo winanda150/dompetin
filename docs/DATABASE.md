@@ -1,6 +1,6 @@
 # Database Schema - Dompetin (Cloud Firestore)
 
-> **Strategi Penyimpanan:** Skema Cloud Firestore untuk **Dompetin v1.3.0** berbasis dokumen dengan isolasi ketat per pengguna (`users/{uid}/...`), konfigurasi hari raya baca-saja (`appConfig/seasonalHolidays`), sinkronisasi *real-time* (`onSnapshot`), rekonsiliasi anggaran *real-time* + *auto-heal*, konsistensi saldo atomik (`runTransaction`), serta *offline persistence* multi-tab (`persistentLocalCache` + `persistentMultipleTabManager`).
+> **Strategi Penyimpanan:** Skema Cloud Firestore untuk **Dompetin v1.4.0** berbasis dokumen dengan isolasi ketat per pengguna (`users/{uid}/...`), konfigurasi hari raya baca-saja (`appConfig/seasonalHolidays`), sinkronisasi *real-time* (`onSnapshot`), rekonsiliasi anggaran *real-time* + *auto-heal*, konsistensi saldo atomik (`runTransaction`), serta *offline persistence* multi-tab (`persistentLocalCache` + `persistentMultipleTabManager`).
 
 ---
 

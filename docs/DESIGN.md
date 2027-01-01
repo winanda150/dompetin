@@ -1,6 +1,6 @@
 # Design System Documentation - Dompetin
 
-> **Tema Visual:** *Crisp Emerald*, sistem desain untuk **Dompetin v1.3.0** (*Web Application Dashboard* pengelolaan keuangan pribadi) yang minimalis, hangat, tenang, dan konsisten mulai dari tampilan Mobile, Tablet, Desktop, hingga dokumen hasil ekspor **PDF** dan **Excel (`.xlsx`)**.
+> **Tema Visual:** *Crisp Emerald* (Mode Terang) & *Midnight Slate & Mint* (Mode Gelap), sistem desain untuk **Dompetin v1.4.0** (*Web Application Dashboard* pengelolaan keuangan pribadi) yang minimalis, hangat, tenang, dan konsisten mulai dari tampilan Mobile, Tablet, Desktop, hingga dokumen hasil ekspor **PDF** dan **Excel (`.xlsx`)**.
 
 | Token Sistem | Nilai Standar |
 | :--- | :--- |

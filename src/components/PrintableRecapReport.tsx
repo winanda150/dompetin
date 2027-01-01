@@ -26,6 +26,9 @@ function formatPeriodRangeLabel(
   sortedNewestFirst: Transaction[],
   fallbackMonthLabel: string
 ): string {
+  if (fallbackMonthLabel.includes('–')) {
+    return fallbackMonthLabel;
+  }
   if (sortedNewestFirst.length === 0) {
     return fallbackMonthLabel;
   }
@@ -335,7 +338,7 @@ export function PrintableRecapReport({
                   sortedTransactions.map((tx, idx) => {
                     const walletName =
                       tx.type === 'transfer'
-                        ? `${walletsMap.get(tx.walletId)?.name || 'Dompet asal'} -> ${walletsMap.get(tx.targetWalletId || '')?.name || 'Dompet tujuan'}`
+                        ? `${walletsMap.get(tx.walletId)?.name || 'Dompet asal'} → ${walletsMap.get(tx.targetWalletId || '')?.name || 'Dompet tujuan'}`
                         : walletsMap.get(tx.walletId)?.name || 'Dompet';
 
                     const typeLabel =
